@@ -1,0 +1,229 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ANJANA · Il nome del gesto (espresso)</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// ANJANA — "Il nome del gesto". 1080x1920, deterministic in t.
+// Kohl stick lines an eye (añjana), the word becomes the signature, then compass, mapping and microblading pen build the face.
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const W = 1080, H = 1920, CX = W / 2;
+let INK = '#5a4636';
+</script>
+<script src="lib.js"></script>
+<script>
+const VO = .6, DUR = 28.6;
+const v = s => s + VO;
+const BROWN = '#d9c3a0', DARK = '#f3ece0', GL = '#c9a464', GLL = '#e2c48a', KOHL = '#120c09', CREAM = '#f3ece0', ESP = '#2b2321';
+const LOGO = new Image(); LOGO.src = 'logo_oro.png';
+const PIV = [767, 305], LS = .7, LX = 540 - 767 * LS, LY = 560 - 305 * LS;   // logo pivot (the phi disc) placed at (540, 520)
+const bez = (a, c, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * u * (1 - u) * c[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * u * (1 - u) * c[1] + u * u * b[1]];
+const curve = (a, c, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => bez(a, c, b, i / n));
+const mir = ([x, y]) => [W - x, y], ID = p => p;
+
+// ---------- face geometry (world coords) ----------
+const UP = [[600, 900], [760, 800], [930, 858]], LO = [[600, 955], [760, 845], [930, 864]];
+const U = u => bez(...UP, u), L = u => bez(...LO, u);
+const browOutline = [...curve(...UP), ...curve(...LO).reverse(), UP[0]];
+const HAIRS = [];
+for (let i = 0; i < 46; i++) {
+  const u = clamp(i / 45 * .97 + (i % 2) * .012), d = .03 + .07 * u, k = i % 2 ? .18 : .05;
+  const a = [lerp(L(u)[0], U(u)[0], k), lerp(L(u)[1], U(u)[1], k)], b = [lerp(L(u + d)[0], U(u + d)[0], .94), lerp(L(u + d)[1], U(u + d)[1], .94)];
+  const m = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * .12, (a[1] + b[1]) / 2 + (b[0] - a[0]) * .12];
+  HAIRS.push(curve(a, m, b, 12));
+}
+const MAP = [[[600, 760], [600, 1120]], [[560, 1240], [830, 780]], [[560, 1240], [968, 846]]];
+const DOTS = [[600, 928], [775, 857], [930, 861]];
+const EA = [640, 1012], EB = [905, 1000], ELC = [772, 1066];
+const CONTOUR = (() => { const C = [[110, 780], [112, 1060], [185, 1340], [330, 1560], [540, 1640]]; const P = [], Q = [C[0], ...C, C[C.length - 1]];
+  for (let i = 1; i < Q.length - 2; i++) for (let k = 0; k < 14; k++) { const u = k / 14, [p0, p1, p2, p3] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]]; P.push([0, 1].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u * u + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u * u * u))); }
+  P.push(C[C.length - 1]); return P; })();
+const HAIRLINE = curve([110, 780], [200, 470], [540, 430], 40).concat(curve([540, 430], [880, 470], [970, 780], 40).slice(1));
+const NOSE = [...curve([588, 975], [612, 1130], [606, 1250], 20), ...curve([606, 1250], [590, 1300], [548, 1296], 12).slice(1)];
+const NOSTRIL = curve([478, 1282], [500, 1305], [530, 1300], 10);
+const LIPU = [...curve([410, 1440], [470, 1392], [520, 1404], 14), ...curve([520, 1404], [540, 1414], [560, 1404], 6).slice(1), ...curve([560, 1404], [610, 1392], [670, 1440], 14).slice(1)];
+const LIPL = curve([410, 1440], [540, 1530], [670, 1440], 30), LIPM = curve([418, 1440], [540, 1452], [662, 1440], 30);
+
+// ---------- tools ----------
+function kohlStick(x, y, a) {   // slim wooden kohl applicator, tip at (x,y)
+  if (a <= 0) return; g.save(); g.globalAlpha *= a; g.translate(x, y); g.rotate(-.62);
+  fill([[0, 0], [10, -30], [10, -300], [-10, -300], [-10, -30]], '#8a603f'); stroke([[0, 0], [10, -30], [10, -300], [-10, -300], [-10, -30], [0, 0]], { w: 1.6, color: '#3c281a' });
+  fill([[0, 0], [7, -22], [-7, -22]], KOHL); fill(rect(-11, -190, 22, 26), GL); stroke([[-8, -120], [8, -120]], { w: 1.2, color: '#3c281a', alpha: .5 });
+  g.restore();
+}
+function mbPen(x, y, ang, a) {   // microblading hand tool: grip + blade
+  if (a <= 0) return; g.save(); g.globalAlpha *= a; g.translate(x, y); g.rotate(ang);
+  // blade
+  fill([[-10, 0], [10, 0], [8, -20], [-8, -20]], '#c9ccd1'); stroke([[-10, 0], [10, 0]], { w: 2, color: '#8d9299' });
+  // collar + handle
+  fill(rect(-9, -46, 18, 26), GL); stroke(rect(-9, -46, 18, 26), { w: 1.4, color: '#8a6a32' });
+  const gr = g.createLinearGradient(-15, 0, 15, 0); gr.addColorStop(0, '#e8dccb'); gr.addColorStop(.5, '#fffaf2'); gr.addColorStop(1, '#cdbfa9');
+  g.fillStyle = gr; g.beginPath(); g.roundRect(-15, -360, 30, 316, 14); g.fill(); g.lineWidth = 1.6; g.strokeStyle = '#b9a98f'; g.stroke();
+  for (let i = 0; i < 9; i++) stroke([[-15, -70 - i * 9], [15, -70 - i * 9]], { w: 1.2, color: '#b9a98f' });
+  stroke([[-15, -300], [15, -300]], { w: 2, color: GL });
+  g.restore();
+}
+function compass(open, a) {   // brow compass: pivot above the brow, three legs to head / arch / tail
+  if (a <= 0) return; const P = [770, 610];
+  g.save(); g.globalAlpha *= a;
+  DOTS.forEach((d, i) => {
+    const tip = [lerp(P[0] + (i - 1) * 8, d[0], open), lerp(P[1] + 290, d[1], open)];
+    const dx = tip[0] - P[0], dy = tip[1] - P[1], l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l, wB = i === 1 ? 5 : 9;
+    fill([[P[0] + nx * wB, P[1] + ny * wB], [tip[0] + nx * 1.5, tip[1] + ny * 1.5], [tip[0] - nx * 1.5, tip[1] - ny * 1.5], [P[0] - nx * wB, P[1] - ny * wB]], i === 1 ? GLL : GL);
+  });
+  dot(P[0], P[1], 26, GL); dot(P[0], P[1], 16, GLL); dot(P[0], P[1], 5, '#8a6a32');
+  stroke([[P[0], P[1] - 26], [P[0], P[1] - 70]], { w: 8, color: GL });
+  g.restore();
+}
+function sparkle(x, y, r, a) { if (a <= 0 || r <= 0) return; g.save(); g.globalAlpha *= a; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill(); g.restore(); glow(x, y, r * 2.2, .5 * a, '255,240,200'); }
+
+// ---------- pigment & construction ----------
+function pigment(t, tip) {   // gold-brown pigment grains swirl in and gather at the kohl tip (opening hook)
+  const k = seg(t, 0, 1.5); if (k >= 1) return;
+  for (let i = 0; i < 160; i++) {
+    const a0 = hash(i) * Math.PI * 2, r0 = 260 + hash(i * 3.7) * 520, e = eio(clamp(k * 1.25 - hash(i * 5.3) * .25)), a = a0 + e * 2.4, r = r0 * (1 - e);
+    dot(tip[0] + Math.cos(a) * r, tip[1] + Math.sin(a) * r * .8, (1.2 + hash(i * 2.1) * 2.6) * (1 - e * .6), i % 3 ? GL : '#7a5236', (1 - seg(k, .85, 1)) * .9);
+  }
+  glow(tip[0], tip[1], 120, .5 * (1 - k), '217,184,120');
+}
+function construction(t) {   // Renaissance-style proportion study around the face, drawn with the compass
+  const k = seg(t, v(13.2), v(16.4)), out = 1 - seg(t, v(20.8), v(21.6)); if (k <= 0 || out <= 0) return;
+  const C = [540, 1060], A = .5 * out;
+  stroke(circ(C[0], C[1], 610, 140, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * eo(seg(k, 0, .45))), { w: 1.4, color: GL, alpha: A });
+  stroke(circ(C[0], C[1], 610 / 1.618, 120, Math.PI / 2, Math.PI / 2 + Math.PI * 2 * eo(seg(k, .15, .6))), { w: 1.2, color: GL, alpha: A * .8, dash: [4, 8] });
+  stroke([[540, 560], [540, 1720]], { w: 1.2, color: GL, alpha: A * .8, part: eo(seg(k, .1, .5)) });
+  [[860, 'I'], [1060, 'II'], [1290, 'III']].forEach(([y, n], i) => { stroke([[150, y], [930, y]], { w: 1, color: GL, alpha: A * .7, part: eo(seg(k, .3 + i * .08, .7 + i * .08)), dash: [2, 10] }); text(n, 120, y + 8, 24, { italic: true, color: GL, alpha: A * seg(k, .6 + i * .08, .8 + i * .08) }); });
+  text('1,618', 860, 470, 34, { italic: true, color: GL, alpha: A * seg(k, .6, .9) });
+  for (let i = 0; i <= 24; i++) { const an = -Math.PI / 2 + i / 24 * Math.PI * 2, r1 = 610, r2 = i % 6 ? 626 : 640; stroke([[C[0] + Math.cos(an) * r1, C[1] + Math.sin(an) * r1], [C[0] + Math.cos(an) * r2, C[1] + Math.sin(an) * r2]], { w: 1.2, color: GL, alpha: A * seg(k, .45 + i / 60, .5 + i / 60) }); }
+}
+// ---------- eye ----------
+function eye(t, s, open, lineK, lashK, kohl) {
+  const P = s > 0 ? ID : mir, uc = [772, lerp(1064, 930, open)];
+  const upper = curve(EA, uc, EB, 40).map(P), lower = curve(EA, ELC, EB, 40).map(P);
+  if (open > 0) {
+    g.save(); g.beginPath(); [...upper, ...lower.slice().reverse()].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.clip();
+    fill([...upper, ...lower.slice().reverse()], '#fbf7f0');
+    const c = P([772, 1004]); dot(c[0], c[1], 50, '#6b4a33'); stroke(circ(c[0], c[1], 50), { w: 3, color: GL }); dot(c[0], c[1], 22, '#1a120c'); dot(c[0] + 16 * s, c[1] - 18, 9, '#fff', .9);
+    g.restore();
+  }
+  stroke(lower, { w: open > 0 ? 2 : 3, color: DARK, part: lineK, alpha: open > 0 ? .7 : 1 });
+  stroke(upper, { w: 3.2, color: DARK, part: lineK });
+  // kohl: tapered dark line on the upper lid with a small wing
+  if (kohl > 0) {
+    const n = upper.length - 1, m = Math.round(kohl * n);
+    for (let i = 1; i <= m; i++) stroke([upper[i - 1], upper[i]], { w: lerp(4, 13, i / n) + 4, color: GL, alpha: .55 });
+    for (let i = 1; i <= m; i++) stroke([upper[i - 1], upper[i]], { w: lerp(4, 13, i / n), color: KOHL });
+    const wk = seg(kohl, .85, 1); if (wk > 0) { const e = upper[n], w = P([EB[0] + 48, EB[1] - 34]); fill([[e[0], e[1] - 6], [lerp(e[0], w[0], wk), lerp(e[1], w[1], wk)], [e[0], e[1] + 6]], KOHL); }
+  }
+  for (let i = 0; i < 8; i++) { const u = .18 + i * .09, b = P(bez(EA, uc, EB, u)), dx = (u - .5) * 30 * s, up = open > .05; stroke([b, [b[0] + dx * (up ? 1.3 : 1), b[1] + (up ? -30 : 26)]], { w: 2.2, color: DARK, part: seg(lashK, i / 10, i / 10 + .3) }); }
+  return upper;
+}
+// ---------- scene ----------
+function face(t) {
+  // A: right eye alone, closed -> kohl -> opens (on "per dare forma allo sguardo")
+  const rOpen = eio(seg(t, v(6.1), v(7.0))), rLine = 1, rKohl = eio(seg(t, .15, v(5.9)));
+  const up = eye(t, 1, rOpen, rLine, 1, rKohl);
+  const kn = up[Math.round(rKohl * (up.length - 1))];
+  pigment(t, kn);
+  kohlStick(kn[0], kn[1], 1 - seg(t, v(6.0), v(6.6)));
+  sparkle(800, 980, 30 * Math.sin(Math.PI * seg(t, v(7.0), v(7.8))), 1);
+  construction(t);
+  // C: the rest of the face appears with the zoom-out ("E quel gesto è diventato un metodo")
+  const fk = seg(t, v(13.4), v(16.0));
+  eye(t, -1, eio(seg(t, v(15.0), v(15.9))), eo(seg(fk, 0, .5)), seg(fk, .3, .7), eo(seg(fk, .2, .8)));
+  for (const s of [1, -1]) stroke((s > 0 ? CONTOUR : CONTOUR.map(mir)), { w: 2.6, color: BROWN, part: eo(seg(fk, 0, .9)), alpha: .85 });
+  stroke(HAIRLINE, { w: 1.8, color: BROWN, part: eo(seg(fk, .2, 1)), alpha: .55, dash: [2, 9] });
+  stroke(NOSE, { w: 2.4, color: BROWN, part: eo(seg(fk, .3, .9)), alpha: .8 }); stroke(NOSTRIL, { w: 2.2, color: BROWN, part: eo(seg(fk, .6, 1)), alpha: .7 });
+  // D: measure / design / stroke
+  const cA = seg(t, v(16.0), v(16.4)) * (1 - seg(t, v(17.3), v(17.8)));
+  compass(eio(seg(t, v(16.3), v(16.9))), cA);
+  for (const s of [1, -1]) {
+    const P = s > 0 ? ID : mir, PP = arr => arr.map(P), dd = s > 0 ? 0 : .15;
+    DOTS.forEach((d, i) => { const q = P(d), a = eo(seg(t, v(16.8) + dd + i * .05, v(17.0) + dd + i * .05)) * (1 - seg(t, v(21.2), v(21.8))); dot(q[0], q[1], 6, GL, a); stroke(circ(q[0], q[1], 13), { w: 1.2, color: GL, alpha: a * .7 }); });
+    MAP.forEach((ln, i) => stroke(PP(ln), { w: 1.6, color: GL, alpha: .75 * (1 - seg(t, v(21.2), v(21.8))), part: eo(seg(t, v(17.15) + dd + i * .12, v(17.7) + dd + i * .12)), dash: [3, 9] }));
+    stroke(PP(browOutline), { w: 1.6, color: BROWN, alpha: .5 * (1 - .7 * seg(t, v(20.5), v(21.3))), part: eo(seg(t, v(17.2) + dd, v(17.9) + dd)), dash: [6, 7] });
+  }
+  // the microblading pen draws every hair: right brow, then left
+  const R0 = v(17.96), R1 = v(19.45), L0 = v(19.6), L1 = v(21.0), n = HAIRS.length;
+  let pen = null;
+  for (const [s, a, b] of [[1, R0, R1], [-1, L0, L1]]) {
+    const P = s > 0 ? ID : mir;
+    HAIRS.forEach((h, i) => { const st = lerp(a, b, i / n), k = seg(t, st, st + (b - a) / n * 1.6); stroke(h.map(P), { w: 3.2, color: BROWN, alpha: .94, part: eo(k) }); if (k > 0 && k < 1 && !pen) { const q = P(h[Math.round(eo(k) * (h.length - 1))]); pen = [q[0], q[1], s]; } });
+  }
+  if (pen) mbPen(pen[0], pen[1], pen[2] > 0 ? -.5 : .5, seg(t, v(17.7), v(18.0)) * (1 - seg(t, v(21.0), v(21.4))));
+  // E: lips on "riconoscersi", final glow
+  const lk = seg(t, v(20.4), v(21.4));
+  fill([...LIPU, ...LIPL.slice().reverse()], '#d8a39a', .8 * eo(seg(lk, .5, 1)));
+  stroke(LIPU, { w: 2.4, color: BROWN, part: eo(lk) }); stroke(LIPL, { w: 2.2, color: BROWN, part: eo(lk), alpha: .8 }); stroke(LIPM, { w: 2.4, color: BROWN, part: eo(lk) });
+  const gk = seg(t, v(20.9), v(21.7)); for (const s of [1, -1]) { const c = (s > 0 ? ID : mir)([800, 980]); sparkle(c[0], c[1], 26 * Math.sin(Math.PI * gk), 1); }
+}
+function cam(t) {   // [zoom, worldX, worldY] -> world point shown at screen (540, 900)
+  const k1 = eio(seg(t, v(8.0), v(10.4))), k2 = eio(seg(t, v(13.3), v(15.6)));
+  let z = lerp(2.5, 1.35, k1), x = lerp(772, 600, k1), y = lerp(1005, 960, k1);
+  z = lerp(z, .78, k2); x = lerp(x, 540, k2); y = lerp(y, 1070, k2);
+  return [z, x, y, 900];
+}
+// ---------- words ----------
+function hookText(t) {
+  const a = 1 - seg(t, v(2.6), v(3.1)); if (a <= 0) return;
+  g.save(); g.fillStyle = `rgba(248,242,231,${.0 * a})`; g.restore();
+  text('DA DOVE VIENE IL NOME', CX, 250, 34, { font: 'Lato', weight: 700, color: GL, alpha: a, track: 8 });
+  text('Añjana?', CX, 400, 170, { italic: true, weight: 600, color: CREAM, alpha: a });
+}
+function nameWord(t) {   // "Añjana" (Sanskrit) becomes the signature "ANJANA"
+  const a = seg(t, v(9.6), v(10.4)) * (1 - seg(t, v(12.0), v(12.6))), b = seg(t, v(12.2), v(12.9)) * (1 - seg(t, v(15.6), v(16.1)));
+  if (a > 0) { g.save(); g.beginPath(); g.rect(0, 0, lerp(160, 940, eio(seg(t, v(9.6), v(11.0)))), H); g.clip();
+    text('Añjana', CX, 330, 150, { italic: true, weight: 600, color: CREAM, alpha: a }); g.restore();
+    text('SANSCRITO · IL PIGMENTO CHE DEFINIVA LO SGUARDO', CX, 400, 22, { font: 'Lato', weight: 700, color: GL, alpha: a * seg(t, v(10.4), v(11.0)), track: 4 }); }
+  if (b > 0) { text('ANJANA', CX, 320, 110, { weight: 600, color: DARK, alpha: b, track: 30 * b });
+    stroke([[CX - 200 * b, 366], [CX + 200 * b, 366]], { w: 1.8, color: GL, alpha: b }); text('UN NOME ANTICO. UN TRATTO NUOVO.', CX, 412, 22, { font: 'Lato', weight: 700, color: GL, alpha: b * seg(t, v(12.9), v(13.5)), track: 4 }); }
+}
+const CAPS = [[0.16, 2.9, ["Molto tempo fa, c'era un gesto."]], [3.04, 6.05, ["Un pigmento scuro,", "steso lungo le ciglia…"]], [6.08, 7.98, ["per dare forma allo sguardo."]],
+  [8.0, 11.4, ["In sanscrito, aveva un nome:", "Añjana."]], [11.44, 13.62, ["Oggi quel nome è una firma."]], [13.68, 16.18, ["E quel gesto è diventato", "un metodo."]],
+  [18.8, 21.8, ["Un tratto alla volta…", "fino a riconoscersi."]]].map(([a, b, l]) => [v(a), v(b), l]);
+function captions(t) {
+  if (window.NOCAP) return;
+  for (const [a, b, lines] of CAPS) { const k = seg(t, a - .04, a + .14) * (1 - seg(t, b - .04, b + .1)); if (k <= 0) continue;
+    lines.forEach((s, i) => text(s, CX, 1640 + i * 68 - (lines.length - 1) * 24, 60, { italic: true, weight: 600, color: DARK, alpha: k })); }
+  // "Misura. Disegno. Tratto." word by word
+  const out = 1 - seg(t, v(18.7), v(18.85));
+  [['Misura.', 16.24, 300], ['Disegno.', 17.16, 540], ['Tratto.', 17.96, 780]].forEach(([w, at, x]) => text(w, x, 1640, 64, { italic: true, weight: 600, color: w === 'Tratto.' ? GL : DARK, alpha: out * seg(t, v(at) - .04, v(at) + .14) }));
+}
+function endCard(t) {
+  const r = eio(seg(t, v(21.9), v(23.3))), wm = eio(seg(t, v(22.9), v(24.1)));
+  const px = LX + PIV[0] * LS, py = LY + PIV[1] * LS;
+  if (r > 0 && LOGO.complete) {
+    g.save(); g.beginPath(); g.arc(px, py, r * 420, 0, 7); g.clip();
+    g.drawImage(LOGO, 0, 0, 1536, 640, LX, LY, 1536 * LS, 640 * LS); g.restore();
+    if (r < 1) { glow(px, py, 160, .6 * (1 - r), '217,184,120'); stroke(circ(px, py, r * 420, 90), { w: 1.4, color: GL, alpha: .6 * (1 - r) }); }
+  }
+  if (wm > 0 && LOGO.complete) { g.save(); g.beginPath(); g.rect(LX, 0, 1536 * LS * wm, H); g.clip(); g.drawImage(LOGO, 0, 640, 1536, 384, LX, LY + 640 * LS, 1536 * LS, 384 * LS); g.restore(); }
+  sparkle(px, py, 34 * Math.sin(Math.PI * seg(t, v(23.0), v(23.8))), 1);
+  const a1 = eo(seg(t, v(21.85), v(22.7))), a3 = eo(seg(t, v(24.0), v(24.9))), a4 = eo(seg(t, v(24.6), v(25.5)));
+  text('Buone Feste', CX, 1180, 140, { italic: true, weight: 600, color: CREAM, alpha: a1 });
+  stroke([[CX - 160, 1242], [CX + 160, 1242]], { w: 1.6, color: GL, part: a3 }); dot(CX, 1242, 4, GL, a3);
+  text('La tua misura. Il mio tratto.', CX, 1330, 54, { italic: true, weight: 500, color: GLL, alpha: a3 });
+  text('@anjana.pmu', CX, 1440, 30, { font: 'Lato', weight: 700, color: CREAM, alpha: a4, track: 6 });
+}
+function dust(t) { const a = seg(t, v(21.6), v(22.8)); if (a <= 0) return;
+  for (let i = 0; i < 70; i++) { const sp = 30 + hash(i * 2.3) * 60, y = ((hash(i) * 2000 + t * sp) % 2000) - 40, x = hash(i * 5.1) * W + Math.sin(t * .8 + i) * 18; dot(x, y, .9 + hash(i * 3.3) * 1.8, i % 3 ? GL : GLL, a * (.3 + .5 * hash(i * 9.9))); } }
+function paper(t) {
+  const gr = g.createRadialGradient(CX, 900, 100, CX, 960, 1250); gr.addColorStop(0, '#3a2f2a'); gr.addColorStop(1, '#221b18'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  stroke(rect(54, 54, W - 108, H - 108), { w: 1.6, color: GL, alpha: .55 }); stroke(rect(68, 68, W - 136, H - 136), { w: 1, color: GL, alpha: .35 });
+}
+function render(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  paper(t); dust(t);
+  const [z, x, y, sy] = cam(t), k3 = eio(seg(t, v(21.4), v(22.2)));
+  const fz = z * lerp(1, .85, k3); g.save(); g.globalAlpha = 1 - k3; g.translate(CX, lerp(900, 760, k3)); g.scale(fz, fz); g.translate(-x, -y); face(t); g.restore();
+  hookText(t); nameWord(t);
+  if (k3 < 1) { g.save(); g.globalAlpha = 1 - k3; captions(t); g.restore(); }
+  endCard(t);
+  const fo = seg(t, DUR - 1, DUR); if (fo > 0) { g.fillStyle = `rgba(20,14,10,${fo})`; g.fillRect(0, 0, W, H); }
+}
+window.DUR = DUR; window.render = render;
+window.READY = (async () => {
+  for (const f of ['italic 500 80px "Cormorant Garamond"', 'italic 600 80px "Cormorant Garamond"', '600 80px "Cormorant Garamond"', '700 40px "Lato"']) await document.fonts.load(f);
+  await document.fonts.ready; await LOGO.decode(); render(0); return true;
+})();
+</script></body></html>
