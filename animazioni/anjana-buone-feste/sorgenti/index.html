@@ -1,0 +1,175 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ANJANA · Buone Feste</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// ANJANA — "Il tratto delle feste". 1080x1920, deterministic in t. Ivory paper, gold mapping lines, taupe hair strokes.
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const W = 1080, H = 1920, CX = W / 2;
+let INK = '#5a4636';
+</script>
+<script src="lib.js"></script>
+<script>
+const DUR = 34, VO = 1.5;                       // voice-over starts at 1.5 s
+const BROWN = '#5a4636', DARK = '#34291f', GL = '#b8914a', GLL = '#d9b878';
+const v = s => s + VO;                          // voice time -> video time
+
+// ---------- geometry ----------
+const bez = (a, c, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * u * (1 - u) * c[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * u * (1 - u) * c[1] + u * u * b[1]];
+const curve = (a, c, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => bez(a, c, b, i / n));
+const mir = ([x, y]) => [W - x, y];
+const UP = [[600, 900], [760, 800], [930, 858]], LO = [[600, 955], [760, 845], [930, 864]];
+const U = u => bez(...UP, u), L = u => bez(...LO, u);
+const browOutline = [...curve(...UP), ...curve(...LO).reverse(), UP[0]];
+const HAIRS = [];
+for (let i = 0; i < 46; i++) {
+  const u = clamp(i / 45 * .97 + (i % 2) * .012), d = .03 + .07 * u, k = i % 2 ? .18 : .05;
+  const a = [lerp(L(u)[0], U(u)[0], k), lerp(L(u)[1], U(u)[1], k)], b = [lerp(L(u + d)[0], U(u + d)[0], .94), lerp(L(u + d)[1], U(u + d)[1], .94)];
+  const m = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * .12, (a[1] + b[1]) / 2 + (b[0] - a[0]) * .12];
+  HAIRS.push(curve(a, m, b, 12));
+}
+const EYE = { a: [632, 1012], c: [770, 1080], b: [912, 1000] };
+const APEX = [540, 560], BL = [230, 1330], BR = [850, 1330], BASE = [540, 1330];
+// mapping lines: [from-pair, to-pair] for the right side; left side is mirrored
+const MAP = [
+  { a: [[600, 760], [600, 1110]], b: [APEX, [540, 1400]] },   // vertical: brow head -> tree axis
+  { a: [[560, 1200], [830, 780]], b: [BR, APEX] },             // nostril -> arch : -> tree side
+  { a: [[560, 1200], [968, 846]], b: [BASE, BR] }];            // nostril -> tail : -> tree base
+const DOTS = [[600, 928], [775, 857], [930, 861]];
+const TREE = [];
+for (let r = 0; r < 17; r++) {
+  const y = 640 + r * 41, hw = (y - APEX[1]) / (BR[1] - APEX[1]) * (BR[0] - CX) * .96;
+  for (const f of [1, .7, .42]) for (const s of [-1, 1]) {
+    const a = [CX + s * 4, y - 8 + (1 - f) * 10], b = [CX + s * hw * f, y + 30 * f], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 14 * f];
+    TREE.push({ r, pts: curve(a, m, b, 12), gold: (r + (f < 1 ? 1 : 0)) % 3 === 0 });
+  }
+}
+const BAUBLES = Array.from({ length: 14 }, (_, i) => {
+  const yy = 700 + hash(i * 3.1) * 580, hw = (yy - APEX[1]) / (BR[1] - APEX[1]) * (BR[0] - CX) * .8;
+  return [CX + (hash(i * 7.7) * 2 - 1) * hw, yy, 9 + hash(i) * 6, [ROSE, SAGE, GLL, '#c98d84'][i % 4]];
+});
+function star(x, y, R, r) { const P = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; P.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } return P; }
+const MIR = { x: 540, y: 960, rx: 412, ry: 548 };
+
+// ---------- layers ----------
+function paper(t) {
+  const gr = g.createRadialGradient(CX, 900, 100, CX, 960, 1250); gr.addColorStop(0, '#f8f2e7'); gr.addColorStop(1, '#e6dac5');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const p = eo(seg(t, .3, 2.2));
+  stroke(rect(54, 54, W - 108, H - 108), { w: 1.6, color: GL, part: p, alpha: .55 });
+  stroke(rect(68, 68, W - 136, H - 136), { w: 1, color: GL, part: p, alpha: .35 });
+}
+function face(t) {   // brows + closed eyes (the "sguardo"), with mapping lines
+  const out = 1 - eio(seg(t, v(13.6), v(15.6)));
+  if (out <= 0) return;
+  g.save(); g.globalAlpha *= out;
+  const sides = [[1, 0], [-1, 4.1]];   // right side first; left side follows on "Uno sguardo"
+  for (const [s, dt] of sides) {
+    const T = t - dt, P = s > 0 ? (pt => pt) : mir, PP = arr => arr.map(P);
+    // brow outline (thin, like the pencil design) then hair strokes
+    stroke(PP(browOutline), { w: 1.6, color: BROWN, alpha: .45, part: eo(seg(T, v(1.2), v(4.4))), dash: [6, 7] });
+    HAIRS.forEach((h, i) => stroke(PP(h), { w: 3.2, color: BROWN, alpha: .92, part: eo(seg(T, v(5.4) + i * .055, v(5.4) + i * .055 + .45)) }));
+    // closed eye: one calm line, lashes after
+    const eA = s > 0 ? 0 : 0, ek = eo(seg(t, v(10.4) + (s > 0 ? 0 : .35), v(11.8) + (s > 0 ? 0 : .35)));
+    const eye = curve(...[EYE.a, EYE.c, EYE.b].map(P), 40);
+    stroke(eye, { w: 3, color: DARK, part: ek });
+    for (let i = 0; i < 7; i++) { const u = .2 + i * .1, b = bez(EYE.a, EYE.c, EYE.b, u), q = P(b); const dx = (u - .5) * 26 * s; stroke([q, [q[0] + dx, q[1] + 26]], { w: 2.2, color: DARK, part: eo(seg(t, v(11.6) + i * .06 + (s > 0 ? 0 : .3), v(12.2) + i * .06 + (s > 0 ? 0 : .3))) }); }
+  }
+  g.restore();
+}
+function mapping(t) {   // gold construction lines, morphing into the tree outline
+  const m = eio(seg(t, v(13.8), v(15.9)));
+  for (const s of [1, -1]) {
+    const P = s > 0 ? (pt => pt) : mir, d0 = s > 0 ? 0 : 4.1;
+    MAP.forEach((ln, i) => {
+      const p = eo(seg(t - d0, v(.4) + i * .35, v(1.6) + i * .35)) || (m > 0 ? 1 : 0);
+      const a = P([lerp(ln.a[0][0], ln.b[0][0], m), lerp(ln.a[0][1], ln.b[0][1], m)]), b = P([lerp(ln.a[1][0], ln.b[1][0], m), lerp(ln.a[1][1], ln.b[1][1], m)]);
+      stroke([a, b], { w: lerp(1.8, 2.6, m), color: GL, part: Math.max(p, m > 0 ? 1 : 0), alpha: lerp(.8, .95, m), dash: m < .98 ? [3, 9] : null });
+    });
+    DOTS.forEach((d, i) => {
+      const q = P([lerp(d[0], APEX[0], m), lerp(d[1], APEX[1], m)]), a = eo(seg(t - d0, v(.9) + i * .3, v(1.4) + i * .3));
+      dot(q[0], q[1], 6, GL, a * (1 - seg(t, v(15.6), v(16)))); stroke(circ(q[0], q[1], 13), { w: 1.2, color: GL, alpha: a * .7 * (1 - m) });
+    });
+  }
+}
+function tree(t) {
+  if (t < v(14.8)) return;
+  const n = TREE.length, t0 = v(15.0), t1 = v(19.6);
+  TREE.forEach((s, i) => { const st = lerp(t0, t1, s.r / 17) + (i % 6) * .05; stroke(s.pts, { w: s.gold ? 2.6 : 3, color: s.gold ? GL : BROWN, part: eo(seg(t, st, st + .55)), alpha: .95 }); });
+  const tk = eo(seg(t, v(19.2), v(19.9)));
+  stroke([[CX - 26, 1336], [CX - 26, 1402], [CX + 26, 1402], [CX + 26, 1336]], { w: 2.6, color: GL, part: tk });
+  // star on "festa"
+  const sk = seg(t, v(19.9), v(21.2));
+  if (sk > 0) { glow(APEX[0], APEX[1] - 18, 200, .35 * eo(sk) + .08 * Math.sin(t * 3), '217,184,120'); const S = star(APEX[0], APEX[1] - 18, 46, 19); fill(S, GLL, seg(t, v(20.6), v(21.3))); stroke(S, { w: 2.6, color: GL, part: eo(sk) }); }
+  BAUBLES.forEach(([x, y, r, c], i) => { const k = eo(seg(t, v(20.8) + i * .14, v(21.3) + i * .14)); if (k > 0) { dot(x, y, r * k, c); stroke(circ(x, y, r * k), { w: 1.2, color: GL, alpha: .8 * k }); } });
+}
+function mirror(t) {   // oval mirror frame drawn on "specchio"
+  const k = eo(seg(t, v(22.6), v(24.4)));
+  if (k <= 0) return;
+  const { x, y, rx, ry } = MIR, top = -Math.PI / 2;
+  stroke(circ(x, y, rx, 120, top, top + Math.PI * 2 * k, ry), { w: 3.2, color: GL });
+  stroke(circ(x, y, rx - 16, 120, top, top - Math.PI * 2 * k, ry - 16), { w: 1.4, color: GL, alpha: .8 });
+  const ok = seg(t, v(23.8), v(24.6));
+  for (let i = 0; i < 5; i++) { const a = (i - 2) * .5; dot(x + Math.sin(a) * 34, y - ry - 6 - Math.cos(a) * 26 + 26, 5 - Math.abs(i - 2), GL, ok); }
+  // light sweep on "riconoscervi"
+  const sw = seg(t, v(24.9), v(26.6));
+  if (sw > 0 && sw < 1) {
+    g.save(); g.beginPath(); g.ellipse(x, y, rx - 18, ry - 18, 0, 0, 7); g.clip();
+    const sx = lerp(x - rx - 300, x + rx + 300, eio(sw)); const gr = g.createLinearGradient(sx - 160, 0, sx + 160, 0);
+    gr.addColorStop(0, 'rgba(255,250,235,0)'); gr.addColorStop(.5, 'rgba(255,250,235,.55)'); gr.addColorStop(1, 'rgba(255,250,235,0)');
+    g.translate(sx, y); g.rotate(.35); g.translate(-sx, -y); g.fillStyle = gr; g.fillRect(sx - 160, y - ry - 200, 320, 2 * ry + 400); g.restore();
+  }
+}
+function dust(t) {   // fine gold dust, thicker towards the end
+  const a = seg(t, v(19.5), v(21)); if (a <= 0) return;
+  for (let i = 0; i < 70; i++) {
+    const sp = 30 + hash(i * 2.3) * 50, y = ((hash(i) * 2000 + (t - v(19.5)) * sp) % 2000) - 40, x = hash(i * 5.1) * W + Math.sin(t * .8 + i) * 18;
+    dot(x, y, .9 + hash(i * 3.3) * 1.8, i % 3 ? GL : GLL, a * (.25 + .45 * hash(i * 9.9)) * (i < 30 || t > v(25) ? 1 : .5));
+  }
+}
+function scene(t) { mapping(t); face(t); tree(t); mirror(t); }
+
+// ---------- captions (muted viewing) ----------
+const CAPS = [
+  [1.58, 4.4, ["Quest'anno ho incontrato tanti volti."]],
+  [4.6, 6.75, ["E ognuno mi ha insegnato qualcosa."]],
+  [6.98, 10.1, ["Prima di ogni tratto,", "c'è sempre un ascolto."]],
+  [10.3, 11.45, ["Una storia."]],
+  [11.66, 14.75, ["Uno sguardo che chiede solo", "di essere riconosciuto."]],
+  [15.0, 17.35, ["Grazie, per esservi fidate di me…"]],
+  [17.5, 20.95, ["e per avermi lasciato entrare", "in un pezzo della vostra storia."]],
+  [21.3, 24.7, ["In questi giorni di festa,", "vi auguro una cosa sola:"]],
+  [25.0, 28.0, ["guardarvi allo specchio…", "e riconoscervi."]]];
+function captions(t) {
+  if (window.NOCAP) return;
+  for (const [a, b, lines] of CAPS) {
+    const k = seg(t, a, a + .3) * (1 - seg(t, b, b + .3)); if (k <= 0) continue;
+    lines.forEach((s, i) => text(s, CX, 1610 + i * 62 - (lines.length - 1) * 20, 50, { italic: true, weight: 600, color: DARK, alpha: k }));
+  }
+}
+// ---------- end card ----------
+function endCard(t) {
+  const a1 = eo(seg(t, v(26.5), v(27.4))), a2 = eo(seg(t, v(27.5), v(28.4))), a3 = eo(seg(t, 30.4, 31.3)), a4 = eo(seg(t, 31.0, 31.9));
+  text('Buone Feste', CX, 1210, 150, { italic: true, weight: 600, color: DARK, alpha: a1 });
+  stroke([[CX - 180, 1272], [CX + 180, 1272]], { w: 1.8, color: GL, part: a2 }); dot(CX, 1272, 4, GL, a2);
+  text('da ANJANA', CX, 1352, 46, { weight: 600, color: GL, alpha: a2, track: 10 });
+  text('La tua misura. Il mio tratto.', CX, 1520, 56, { italic: true, weight: 500, color: DARK, alpha: a3 });
+  text('@anjana.pmu', CX, 1640, 30, { font: 'Lato', weight: 700, color: BROWN, alpha: a4, track: 6 });
+}
+
+function render(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  paper(t); dust(t);
+  const e = eio(seg(t, v(25.9), v(27.2))), z = lerp(1, .56, e);
+  g.save(); g.translate(CX, lerp(960, 690, e)); g.scale(z, z); g.translate(-MIR.x, -MIR.y); scene(t); g.restore();
+  if (e < 1) captions(t);
+  endCard(t);
+  const fo = Math.max(1 - seg(t, 0, .6), seg(t, DUR - 1.2, DUR)); if (fo > 0) { g.fillStyle = `rgba(20,14,10,${fo})`; g.fillRect(0, 0, W, H); }
+}
+window.DUR = DUR; window.render = render;
+window.READY = (async () => {
+  for (const f of ['italic 500 80px "Cormorant Garamond"', 'italic 600 80px "Cormorant Garamond"', '600 80px "Cormorant Garamond"', '700 40px "Lato"']) await document.fonts.load(f);
+  await document.fonts.ready; render(0); return true;
+})();
+</script></body></html>
