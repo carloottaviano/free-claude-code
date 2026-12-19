@@ -11,9 +11,12 @@ let INK = '#5a4636';
 </script>
 <script src="lib.js"></script>
 <script>
-const DUR = 34, VO = 1.5;                       // voice-over starts at 1.5 s
+const DUR = 36.5, VO = 1.5;                     // voice-over starts at 1.5 s
+// cues were written on the first take's word times; ANCH maps them onto the narrator take
+const ANCH = [[0,0],[2.84,3.57],[5.16,6.12],[6.08,8.16],[8.56,10.64],[10.16,12.08],[13.2,15.16],[13.5,15.43],[19.4,20.4],[19.82,22.47],[20.64,23.56],[22.64,25.36],[24.24,26.8],[25.24,27.8],[26.56,29.12],[28.48,30.88]];
+const remap = s => { for (let i = 1; i < ANCH.length; i++) if (s <= ANCH[i][0]) { const [a, b] = ANCH[i - 1], [c, d] = ANCH[i]; return b + (s - a) / (c - a) * (d - b); } const [a, b] = ANCH[ANCH.length - 1]; return b + s - a; };
 const BROWN = '#5a4636', DARK = '#34291f', GL = '#b8914a', GLL = '#d9b878';
-const v = s => s + VO;                          // voice time -> video time
+const v = s => remap(s) + VO;                   // (first-take) voice time -> video time
 
 // ---------- geometry ----------
 const bez = (a, c, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * u * (1 - u) * c[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * u * (1 - u) * c[1] + u * u * b[1]];
@@ -131,16 +134,17 @@ function dust(t) {   // fine gold dust, thicker towards the end
 function scene(t) { mapping(t); face(t); tree(t); mirror(t); }
 
 // ---------- captions (muted viewing) ----------
-const CAPS = [
-  [1.58, 4.4, ["Quest'anno ho incontrato tanti volti."]],
-  [4.6, 6.75, ["E ognuno mi ha insegnato qualcosa."]],
-  [6.98, 10.1, ["Prima di ogni tratto,", "c'è sempre un ascolto."]],
-  [10.3, 11.45, ["Una storia."]],
-  [11.66, 14.75, ["Uno sguardo che chiede solo", "di essere riconosciuto."]],
-  [15.0, 17.35, ["Grazie, per esservi fidate di me…"]],
-  [17.5, 20.95, ["e per avermi lasciato entrare", "in un pezzo della vostra storia."]],
-  [21.3, 24.7, ["In questi giorni di festa,", "vi auguro una cosa sola:"]],
-  [25.0, 28.0, ["guardarvi allo specchio…", "e riconoscervi."]]];
+const CAPS = [   // narrator take, video time = word time + VO
+  [0.08, 3.6, ["Quest'anno, Anjana ha incontrato", "tanti volti."]],
+  [3.76, 6.2, ["E ognuno le ha insegnato qualcosa."]],
+  [6.45, 10.7, ["Perché per lei, prima di ogni tratto,", "c'è sempre un ascolto."]],
+  [10.88, 11.9, ["Una storia."]],
+  [12.08, 15.2, ["Uno sguardo che chiede solo", "di essere riconosciuto."]],
+  [15.43, 16.95, ["A chi si è fidata di lei…"]],
+  [17.12, 20.4, ["a chi l'ha lasciata entrare", "in un pezzo della propria storia…"]],
+  [20.52, 22.2, ["Anjana dice grazie."]],
+  [22.47, 25.9, ["E per questi giorni di festa,", "vi augura una cosa sola:"]],
+  [26.08, 29.0, ["guardarvi allo specchio…", "e riconoscervi."]]].map(([a, b, l]) => [a + VO, b + VO, l]);
 function captions(t) {
   if (window.NOCAP) return;
   for (const [a, b, lines] of CAPS) {
@@ -150,7 +154,7 @@ function captions(t) {
 }
 // ---------- end card ----------
 function endCard(t) {
-  const a1 = eo(seg(t, v(26.5), v(27.4))), a2 = eo(seg(t, v(27.5), v(28.4))), a3 = eo(seg(t, 30.4, 31.3)), a4 = eo(seg(t, 31.0, 31.9));
+  const a1 = eo(seg(t, v(26.5), v(27.4))), a2 = eo(seg(t, v(27.5), v(28.4))), a3 = eo(seg(t, v(28.9), v(29.8))), a4 = eo(seg(t, v(29.5), v(30.4)));
   text('Buone Feste', CX, 1210, 150, { italic: true, weight: 600, color: DARK, alpha: a1 });
   stroke([[CX - 180, 1272], [CX + 180, 1272]], { w: 1.8, color: GL, part: a2 }); dot(CX, 1272, 4, GL, a2);
   text('da ANJANA', CX, 1352, 46, { weight: 600, color: GL, alpha: a2, track: 10 });
