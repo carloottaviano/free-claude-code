@@ -1,0 +1,185 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ANJANA · Il regalo che non si scarta</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// ANJANA — "Il regalo che non si scarta". 1080x1920, deterministic in t.
+// A gift's gold ribbon is pulled, the box dissolves, the ribbon becomes the brows; mirror, eyes open, end card.
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const W = 1080, H = 1920, CX = W / 2;
+let INK = '#5a4636';
+</script>
+<script src="lib.js"></script>
+<script>
+const VO = .6, DUR = 19.2;
+const v = s => s + VO;                        // voice word time -> video time
+const BROWN = '#5a4636', DARK = '#34291f', GL = '#b8914a', GLL = '#d9b878', BLUSH = '#e9cfc4';
+const bez = (a, c, b, u) => [(1 - u) * (1 - u) * a[0] + 2 * u * (1 - u) * c[0] + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * u * (1 - u) * c[1] + u * u * b[1]];
+const curve = (a, c, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => bez(a, c, b, i / n));
+const mir = ([x, y]) => [W - x, y], ID = p => p;
+
+// ---------- brows (same design as v1/v2) ----------
+const UP = [[600, 900], [760, 800], [930, 858]], LO = [[600, 955], [760, 845], [930, 864]];
+const U = u => bez(...UP, u), L = u => bez(...LO, u);
+const HAIRS = [];
+for (let i = 0; i < 46; i++) {
+  const u = clamp(i / 45 * .97 + (i % 2) * .012), d = .03 + .07 * u, k = i % 2 ? .18 : .05;
+  const a = [lerp(L(u)[0], U(u)[0], k), lerp(L(u)[1], U(u)[1], k)], b = [lerp(L(u + d)[0], U(u + d)[0], .94), lerp(L(u + d)[1], U(u + d)[1], .94)];
+  const m = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * .12, (a[1] + b[1]) / 2 + (b[0] - a[0]) * .12];
+  HAIRS.push(curve(a, m, b, 12));
+}
+const MAP = [[[600, 760], [600, 1120]], [[560, 1210], [830, 780]], [[560, 1210], [968, 846]]];
+const DOTS = [[600, 928], [775, 857], [930, 861]];
+
+// ---------- gift ----------
+const BOX = { x: 540, y: 1360, w: 330, h: 250 };
+function gift(t) {
+  const out = eio(seg(t, v(2.6), v(3.9)));           // "non si scarta": the box dissolves into gold dust
+  const inK = eo(seg(t, 0, .5)), a = 1 - out;
+  const { x, y, w, h } = BOX, top = y - h / 2, lidH = 46;
+  if (a > 0) {
+    g.save(); g.globalAlpha *= a * inK;
+    g.translate(0, (1 - inK) * 60 + Math.sin(t * 9) * 3 * seg(t, v(.3), v(1.2)) * (1 - seg(t, v(2.2), v(2.6))));   // tiny wiggle while the ribbon is pulled
+    fill(rect(x - w / 2, top, w, h), BLUSH); stroke(rect(x - w / 2, top, w, h), { w: 2.6, color: GL });
+    fill(rect(x - w / 2 - 16, top - lidH, w + 32, lidH), '#f1ddd3'); stroke(rect(x - w / 2 - 16, top - lidH, w + 32, lidH), { w: 2.6, color: GL });
+    // ribbon on the box, unwinding from its loose end
+    const un = seg(t, v(.3), v(2.7));
+    stroke([[x, top - lidH], [x, top + h]], { w: 16, color: GL, part: 1 - un });
+    stroke([[x - w / 2, y + 10], [x + w / 2, y + 10]], { w: 16, color: GL, part: 1 - un });
+    // bow: two loops that shrink as the ribbon is pulled
+    const bk = 1 - eio(seg(t, v(.3), v(1.6)));
+    if (bk > 0) for (const s of [-1, 1]) {
+      const P = circ(x + s * 62 * bk, top - lidH - 26 * bk, 62 * bk, 30, 0, Math.PI * 2, 30 * bk);
+      fill(P, GLL, .9); stroke(P, { w: 2.4, color: GL });
+    }
+    dot(x, top - lidH - 4, 14, GL);
+    g.restore();
+  }
+  // dust bursting from the box
+  const dk = seg(t, v(2.6), v(4.4));
+  if (dk > 0 && dk < 1) for (let i = 0; i < 80; i++) {
+    const px = x + (hash(i) - .5) * w * 1.1, py = top + hash(i * 3.3) * h, ang = -Math.PI / 2 + (hash(i * 7.1) - .5) * 2.2, r = eo(dk) * (120 + hash(i * 2.2) * 320);
+    dot(px + Math.cos(ang) * r, py + Math.sin(ang) * r + dk * dk * 120, 2 + hash(i * 5) * 3 * (1 - dk), i % 3 ? GL : GLL, 1 - dk);
+  }
+}
+// the free ribbon: from the bow it swirls up and lands on the brow head
+// catmull-rom through hand-placed points: up from the bow, one wide curl, then onto the brow head
+const RIB = (() => {
+  const C = [[540, 1185], [420, 1080], [300, 880], [360, 700], [520, 640], [610, 740], [540, 840], [430, 790], [450, 640], [620, 560], [790, 640], [760, 800], [650, 860], [600, 928]];
+  const P = [], Q = [C[0], ...C, C[C.length - 1]];
+  for (let i = 1; i < Q.length - 2; i++) for (let k = 0; k < 16; k++) {
+    const u = k / 16, [p0, p1, p2, p3] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]];
+    P.push([0, 1].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u * u + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * u * u * u)));
+  }
+  P.push(C[C.length - 1]); return P;
+})();
+function ribbon(t) {
+  const head = eio(seg(t, v(.3), v(2.9))), tail = eio(seg(t, v(2.6), v(4.3))), fade = 1 - seg(t, v(4.3), v(5.2));
+  if (head <= 0 || fade <= 0) return;
+  const n = RIB.length, end = Math.round(head * (n - 1)), start = Math.round(tail * (n - 6));
+  const part = RIB.slice(start, end + 1); if (part.length < 2) return;
+  stroke(part, { w: 13, color: GL, alpha: fade }); stroke(part, { w: 3, color: '#f6e7bf', alpha: .75 * fade });
+  const tip = RIB[end]; glow(tip[0], tip[1], 70, .55 * fade, '217,184,120');
+}
+// ---------- face ----------
+function side(t, s) {
+  const P = s > 0 ? ID : mir, PP = arr => arr.map(P), d = s > 0 ? 0 : .25;
+  // mapping lines + dots, quick (satisfying build)
+  MAP.forEach((ln, i) => stroke(PP(ln), { w: 1.8, color: GL, alpha: .8 * (1 - .6 * seg(t, v(9.8), v(10.6))) + .2 * pulse(t), part: eo(seg(t, v(3.4) + d + i * .15, v(4.2) + d + i * .15)), dash: [3, 9] }));
+  DOTS.forEach((p, i) => { const q = P(p), a = eo(seg(t, v(3.6) + d + i * .12, v(3.9) + d + i * .12)); dot(q[0], q[1], 6, GL, a); stroke(circ(q[0], q[1], 13 + 8 * pulse(t)), { w: 1.2, color: GL, alpha: a * .7 }); });
+  HAIRS.forEach((h, i) => stroke(PP(h), { w: 3.2, color: BROWN, alpha: .94, part: eo(seg(t, v(4.2) + d + i * .028, v(4.2) + d + i * .028 + .3)) }));
+  // eye: closed line that opens on "sguardo"
+  const ok = eio(seg(t, v(7.1), v(8.0))), ap = eo(seg(t, v(4.9) + d, v(5.8) + d));
+  const A = [640, 1012], B = [905, 1000], lc = [772, 1066], uc = [772, lerp(1064, 930, ok)];
+  const upper = curve(A, uc, B, 40).map(P), lower = curve(A, lc, B, 40).map(P);
+  if (ok > 0) {
+    g.save(); g.beginPath(); [...upper, ...lower.slice().reverse()].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.clip();
+    fill([...upper, ...lower.slice().reverse()], '#fbf7f0');
+    const c = P([772, 1004]); dot(c[0], c[1], 50, '#6b4a33'); dot(c[0], c[1], 50, 'rgba(0,0,0,0)'); stroke(circ(c[0], c[1], 50), { w: 3, color: GL }); dot(c[0], c[1], 22, DARK);
+    dot(c[0] + 16, c[1] - 18, 9, '#fff', .9);
+    g.restore();
+  }
+  stroke(lower, { w: ok > 0 ? 2 : 3, color: DARK, part: ap, alpha: ok > 0 ? .7 : 1 });
+  stroke(upper, { w: 3.4, color: DARK, part: ap });
+  for (let i = 0; i < 8; i++) { const u = .18 + i * .09, b = P(bez(A, uc, B, u)), dx = (u - .5) * 30 * s, up = ok > .05; stroke([b, [b[0] + dx * (up ? 1.3 : 1), b[1] + (up ? -30 : 26)]], { w: 2.2, color: DARK, part: eo(seg(t, v(5.4) + d + i * .04, v(5.8) + d + i * .04)) }); }
+  // glint on "sguardo"
+  const gk = seg(t, v(8.0), v(8.7)); if (gk > 0 && gk < 1) { const c = P([800, 980]); sparkle(c[0], c[1], 30 * Math.sin(gk * Math.PI), 1 - gk * .3); }
+}
+const pulse = t => Math.max(0, Math.sin(clamp((t - v(8.7)) / 1.2) * Math.PI));   // "nella tua misura": lines pulse once
+function sparkle(x, y, r, a) { g.save(); g.globalAlpha *= a; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill(); g.restore(); glow(x, y, r * 2.2, .5 * a, '255,240,200'); }
+function measure(t) {   // gold measuring ticks on "misura"
+  const k = seg(t, v(8.7), v(10.2)); if (k <= 0 || k >= 1) return;
+  const a = Math.sin(k * Math.PI);
+  stroke([[200, 790], [880, 790]], { w: 1.6, color: GL, part: eo(k * 2), alpha: a });
+  for (let i = 0; i <= 17; i++) { const x = 200 + i * 40; stroke([[x, 790], [x, 790 + (i % 5 ? 10 : 22)]], { w: 1.4, color: GL, alpha: a * seg(k, i / 34, i / 34 + .1) }); }
+  text('φ', CX, 760, 36, { italic: true, color: GL, alpha: a });
+}
+const MIR = { x: 540, y: 960, rx: 430, ry: 560 };
+function mirror(t) {
+  const k = eo(seg(t, v(5.6), v(6.9))); if (k <= 0) return;
+  const { x, y, rx, ry } = MIR, top = -Math.PI / 2;
+  stroke(circ(x, y, rx, 120, top, top + Math.PI * 2 * k, ry), { w: 3.2, color: GL });
+  stroke(circ(x, y, rx - 16, 120, top, top - Math.PI * 2 * k, ry - 16), { w: 1.4, color: GL, alpha: .8 });
+  const sw = seg(t, v(5.9), v(7.2));
+  if (sw > 0 && sw < 1) {
+    g.save(); g.beginPath(); g.ellipse(x, y, rx - 18, ry - 18, 0, 0, 7); g.clip();
+    const sx = lerp(x - rx - 300, x + rx + 300, eio(sw)), gr = g.createLinearGradient(sx - 160, 0, sx + 160, 0);
+    gr.addColorStop(0, 'rgba(255,250,235,0)'); gr.addColorStop(.5, 'rgba(255,250,235,.6)'); gr.addColorStop(1, 'rgba(255,250,235,0)');
+    g.translate(sx, y); g.rotate(.35); g.translate(-sx, -y); g.fillStyle = gr; g.fillRect(sx - 160, y - ry - 200, 320, 2 * ry + 400); g.restore();
+  }
+  // festive crest on the mirror: a star and a little sprig, on "Da Anjana"
+  const sk = seg(t, v(9.9), v(11.0)); if (sk > 0) {
+    const sy = y - ry - 4; glow(x, sy, 160, .35 * eo(sk), '217,184,120');
+    const S = []; for (let i = 0; i <= 10; i++) { const an = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 18 : 44; S.push([x + Math.cos(an) * q, sy + Math.sin(an) * q]); }
+    fill(S, GLL, eo(sk)); stroke(S, { w: 2.4, color: GL, part: eo(sk) });
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const bx = x + s * (60 + i * 26), by = sy + 8 + i * 6; stroke([[bx, by], [bx + s * 18, by - 16]], { w: 2.2, color: '#7f9468', part: seg(sk, i * .12, i * .12 + .4) }); stroke([[bx, by], [bx + s * 18, by + 12]], { w: 2.2, color: '#7f9468', part: seg(sk, i * .12 + .1, i * .12 + .5) }); }
+    for (const s of [-1, 1]) dot(x + s * 64, sy + 22, 8 * eo(seg(sk, .6, 1)), '#b8432f');
+  }
+}
+function dust(t) {
+  const a = seg(t, v(9.8), v(11)); if (a <= 0) return;
+  for (let i = 0; i < 80; i++) { const sp = 30 + hash(i * 2.3) * 60, y = ((hash(i) * 2000 + (t - v(9.8)) * sp) % 2000) - 40, x = hash(i * 5.1) * W + Math.sin(t * .8 + i) * 18; dot(x, y, .9 + hash(i * 3.3) * 1.8, i % 3 ? GL : GLL, a * (.3 + .5 * hash(i * 9.9))); }
+}
+// ---------- text ----------
+const CAPS = [[0.16, 2.3, ["Il regalo più bello", "di quest'anno…"]], [2.48, 3.75, ["non si scarta."]], [4.35, 5.45, ["Si riconosce."]],
+  [5.68, 6.8, ["Allo specchio."]], [6.96, 8.38, ["Nel tuo sguardo."]], [8.4, 9.7, ["Nella tua misura."]], [9.92, 13.05, ["Da Anjana, a ogni volto", "che si è fidato di lei:"]]].map(([a, b, l]) => [v(a), v(b), l]);
+function captions(t) {
+  if (window.NOCAP) return;
+  for (const [a, b, lines] of CAPS) {
+    const k = seg(t, a - .04, a + .14) * (1 - seg(t, b - .04, b + .1)); if (k <= 0) continue;
+    const big = lines.length === 1, y0 = big ? 1660 : 1630;
+    lines.forEach((s, i) => text(s, CX, y0 + i * 70, big ? 72 : 60, { italic: true, weight: 600, color: DARK, alpha: k }));
+  }
+}
+function paper(t) {
+  const gr = g.createRadialGradient(CX, 900, 100, CX, 960, 1250); gr.addColorStop(0, '#f8f2e7'); gr.addColorStop(1, '#e6dac5');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  stroke(rect(54, 54, W - 108, H - 108), { w: 1.6, color: GL, alpha: .55 }); stroke(rect(68, 68, W - 136, H - 136), { w: 1, color: GL, alpha: .35 });
+}
+function endCard(t) {
+  const a1 = eo(seg(t, v(13.1), v(13.9))), a2 = eo(seg(t, v(13.9), v(14.7))), a3 = eo(seg(t, v(14.6), v(15.5))), a4 = eo(seg(t, v(15.2), v(16.1)));
+  text('Buone Feste', CX, 1250, 150, { italic: true, weight: 600, color: DARK, alpha: a1 });
+  stroke([[CX - 180, 1312], [CX + 180, 1312]], { w: 1.8, color: GL, part: a2 }); dot(CX, 1312, 4, GL, a2);
+  text('da ANJANA', CX, 1392, 46, { weight: 600, color: GL, alpha: a2, track: 10 });
+  text('La tua misura. Il mio tratto.', CX, 1550, 56, { italic: true, weight: 500, color: DARK, alpha: a3 });
+  text('@anjana.pmu', CX, 1660, 30, { font: 'Lato', weight: 700, color: BROWN, alpha: a4, track: 6 });
+}
+function render(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  paper(t); dust(t);
+  const e = eio(seg(t, v(12.4), v(13.4))), z = lerp(1, .56, e);
+  g.save(); g.translate(CX, lerp(960, 690, e)); g.scale(z, z); g.translate(-MIR.x, -MIR.y);
+  measure(t); side(t, 1); side(t, -1); mirror(t);
+  g.restore();
+  gift(t); ribbon(t);
+  if (e < 1) captions(t);
+  endCard(t);
+  const fo = Math.max(1 - seg(t, 0, .25), seg(t, DUR - 1, DUR)); if (fo > 0) { g.fillStyle = `rgba(20,14,10,${fo})`; g.fillRect(0, 0, W, H); }
+}
+window.DUR = DUR; window.render = render;
+window.READY = (async () => {
+  for (const f of ['italic 500 80px "Cormorant Garamond"', 'italic 600 80px "Cormorant Garamond"', '600 80px "Cormorant Garamond"', '700 40px "Lato"']) await document.fonts.load(f);
+  await document.fonts.ready; render(0); return true;
+})();
+</script></body></html>
