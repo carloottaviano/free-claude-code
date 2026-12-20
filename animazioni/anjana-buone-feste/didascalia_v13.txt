@@ -25,4 +25,4 @@ NOTE
 - Il nome, il compasso e 1,618 sono già sul feed (26/11, 28/11, 2/12, 4/12): qui non si ripetono.
 - Parola chiave FESTE per contare le richieste. Pubblicare entro il 22/12. Nelle storie: sticker "Messaggio" o link ad anjana.it.
 - v13: stessa voce e testo della v12, grafica in stile rivista di moda (Bodoni Moda + Jost, pagine che si sfogliano). Copertina consigliata: il fotogramma finale con fiocco e "Buone Feste".
-- Revisione v13: testata "TRATTO N°06" come le etichette del feed (dopo TRATTO N°05, laminazione ciglia), pagine 1/7…7/7, ANJANA.IT in copertina, foto senza data ("Natale, in famiglia"), tratto iniziale in un solo passaggio, virgole leggibili nei titoli, piè di pagina allineato.
+- Revisione v13: testata "TRATTO N°06" come le etichette del feed (dopo TRATTO N°05, laminazione ciglia), pagine 1/7…7/7, ANJANA.IT in copertina, foto senza data ("Natale, in famiglia"), tratto iniziale in un solo passaggio, virgole leggibili nei titoli, piè di pagina allineato, tolte le diciture "fig.".

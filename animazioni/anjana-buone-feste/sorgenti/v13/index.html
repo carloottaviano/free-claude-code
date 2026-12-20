@@ -78,7 +78,7 @@ function p1(t) {   // cover: "Ci sono sguardi che aspettiamo tutto l'anno."
   fade('Un racconto in tre sguardi', 90, 830, 22, seg(t, 2.5, 3.0), { font: 'Jost', weight: 400, color: GOLD, track: 5 });
   const e = eyeA(560, 1260, 1.05, { open: 0, sync: eio(seg(t, .3, 2.6)), lash: seg(t, .6, 2.6) });
   if (t < 3.3) { const tp = e.tip; stylus(tp[0], tp[1], -.5, .8, 1 - seg(t, 2.9, 3.3)); }
-  fade('fig. 1 — lo sguardo, prima', 90, 1640, 20, seg(t, 2.6, 3.1), { font: 'Jost', weight: 300, color: CREAM, track: 3, alpha: .8 });
+  fade('EDIZIONE DELLE FESTE', 90, 1640, 20, seg(t, 2.6, 3.1), { font: 'Jost', weight: 400, color: GOLD, track: 6, alpha: .9 });
 }
 function p2(t) {   // "Quello allo specchio, prima di uscire."
   furn(t, 3.4, 'TRATTO N°06', 'LO SGUARDO DELLE FESTE', 'I — LO SPECCHIO', '2/7');
@@ -120,7 +120,6 @@ function p5(t) {   // services: brow, gaze, lips — "ogni tratto, su misura."
   eyeA(560, 860, 1.0, { open: 1, glint: seg(t, 11.04, 11.9) });
   const lt = lipsA(850, 1450, .95, seg(t, 12.0, 12.9));
   if (t > 11.9 && t < 13.2 && lt) stylus(lt[0], lt[1], -.45, .7, seg(t, 11.9, 12.05) * (1 - seg(t, 12.9, 13.2)));
-  fade('fig. 2', 850, 1560, 18, seg(t, 12.6, 13.0), { font: 'Jost', weight: 300, color: GOLD, align: 'center', track: 3 });
   rule(90, 1263, lerp(90, 200, eio(seg(t, 12.9, 13.3))), GOLD, .7);
   rise('Ogni tratto,', 90, 1380, 96, seg(t, 13.0, 13.55), { italic: true });
   rise('su misura.', 90, 1490, 96, seg(t, 13.85, 14.4), { color: GOLDL });
