@@ -161,7 +161,20 @@ function p7(t) {   // finale: logo tied with a satin ribbon, greeting, CTA
   [['dm', 470], ['wa', 540], ['tel', 610]].forEach(([k, x], i) => { const a = eo(seg(t, 23.2 + i * .12, 23.7 + i * .12)); if (a > 0) { g.save(); g.globalAlpha = a; icon(k, x, 1690); g.restore(); } });
 }
 const PAGES = [[0, p1], [3.4, p2], [5.8, p3], [8.1, p4], [9.75, p5], [15.0, p6], [18.85, p7]], TR = .45;
+function cover() {   // feed cover: everything inside the 3:4 grid zone (y 240–1680)
+  paper(); dust(30, .7);
+  txt('TRATTO N°06', 90, 300, 24, { font: 'Jost', weight: 500, color: GOLD, track: 7 });
+  txt('ROMA', W - 90, 300, 20, { font: 'Jost', weight: 400, color: GOLD, align: 'right', track: 6 }); rule(90, 326, W - 90, GOLD, .55);
+  txt('Lo sguardo', 90, 560, 136); txt('delle feste.', 90, 700, 136, { italic: true, color: GOLDL });
+  eyeA(560, 1060, .95, { open: 1, win: .8, glint: .5 });
+  g.save(); g.translate(540, 1335); bow(0, 0, .55); g.restore();
+  rule(90, 1530, W - 90, GOLD, .55);
+  txt('BUONE FESTE', 90, 1590, 22, { font: 'Jost', weight: 500, color: GOLD, track: 7 });
+  txt('ANJANA.IT', W - 90, 1590, 22, { font: 'Jost', weight: 500, color: GOLD, align: 'right', track: 7 });
+  finish();
+}
 function render(t) {
+  if (t >= 100) { FR = 0; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; cover(); return; }
   FR = Math.round(t * 30); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   let i = 0; while (i + 1 < PAGES.length && t >= PAGES[i + 1][0]) i++;
   paper(); dust(t, t > 18.85 ? 1.2 : .8);
