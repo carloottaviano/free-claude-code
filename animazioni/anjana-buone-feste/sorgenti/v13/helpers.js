@@ -15,7 +15,9 @@ function taper(pts, w0, wm, w1, color, alpha = 1) {
 }
 function txt(s, x, y, size, { font = 'Bodoni Moda', italic = false, weight = 400, color = CREAM, align = 'left', track = 0, alpha = 1 } = {}) {
   g.save(); g.globalAlpha = alpha; g.font = `${italic ? 'italic ' : ''}${weight} ${size}px "${font}"`; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic';
-  if (track) g.letterSpacing = track + 'px'; g.fillText(s, x, y); g.restore();
+  if (track) g.letterSpacing = track + 'px';
+  if (italic && font === 'Bodoni Moda' && align === 'left' && s.endsWith(',')) { const b = s.slice(0, -1); g.fillText(b, x, y); const w = g.measureText(b).width; g.font = `400 ${size * 1.05}px "${font}"`; g.fillText(',', x + w + size * .02, y); }
+  else g.fillText(s, x, y); g.restore();
 }
 function rule(x0, y, x1, color = GOLD, a = .7, w = 1) { g.save(); g.globalAlpha = a; g.strokeStyle = color; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.restore(); }
 function paper() {
