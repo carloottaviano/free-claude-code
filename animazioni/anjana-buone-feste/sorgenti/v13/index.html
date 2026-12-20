@@ -63,14 +63,14 @@ function lipsA(ox, oy, s, k) {
 function rise(s, x, y, size, k, opt = {}) { if (k <= 0) return; const e = eo(k); g.save(); g.beginPath(); g.rect(0, y - size * 1.05, W, size * 1.6); g.clip(); txt(s, x, y + (1 - e) * size * .9, size, { ...opt, alpha: (opt.alpha ?? 1) * Math.min(1, k * 2) }); g.restore(); }
 function fade(s, x, y, size, k, opt = {}) { if (k <= 0) return; txt(s, x, y, size, { ...opt, alpha: (opt.alpha ?? 1) * eo(k) }); }
 function furn(t, t0, left, right, foot, page) { const a = eo(seg(t, t0, t0 + .5));
-  fade(left, 90, 132, 20, a, { font: 'Jost', weight: 500, color: GOLD, track: 6 }); fade(right, W - 90, 132, 20, a, { font: 'Jost', weight: 400, color: GOLD, align: 'right', track: 6 }); rule(90, 156, lerp(90, W - 90, eio(a)), GOLD, .55);
+  fade(left, 90, 132, 24, a, { font: 'Jost', weight: 500, color: GOLD, track: 7 }); fade(right, W - 90, 132, 20, a, { font: 'Jost', weight: 400, color: GOLD, align: 'right', track: 6 }); rule(90, 156, lerp(90, W - 90, eio(a)), GOLD, .55);
   rule(90, H - 150, lerp(90, W - 90, eio(a)), GOLD, .55); fade(foot, 90, H - 112, 18, a, { font: 'Jost', weight: 500, color: GOLD, track: 5 }); fade(page, W - 90, H - 112, 18, a, { font: 'Jost', weight: 400, color: GOLD, align: 'right', track: 3 }); }
 function dust(t, a = 1) { const rr = R(5); for (let i = 0; i < 150; i++) { const sp = 18 + rr() * 40, x0 = rr() * W, y = ((rr() * 2100 + t * sp) % 2100) - 90, x = x0 + Math.sin(t * .5 + i) * 14, r = .6 + rr() * 1.8, al = (.25 + rr() * .7) * a, hl = rr() < .3, st = rr() < .25;
   g.save(); g.globalAlpha = al * (.6 + .4 * Math.sin(t * 2 + i)); g.fillStyle = hl ? '#fff3d6' : GOLDL; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); if (st) { g.globalAlpha *= .35; g.fillRect(x - .5, y - 14 * r, 1, 14 * r); } g.restore(); } }
 
 // ---------- pages ----------
 function p1(t) {   // cover: "Ci sono sguardi che aspettiamo tutto l'anno."
-  furn(t, 0, 'ANJANA', 'N° 6 — DICEMBRE', 'EDIZIONE DELLE FESTE', 'p. 01');
+  furn(t, 0, 'TRATTO N°06', 'LO SGUARDO DELLE FESTE', 'ANJANA.IT', '1/7');
   rise('Ci sono sguardi', 90, 470, 104, seg(t, .45, 1.05));
   rise('che aspettiamo', 90, 590, 104, seg(t, 1.1, 1.7), { italic: true, color: GOLDL });
   rise('tutto l’anno.', 90, 710, 104, seg(t, 1.9, 2.5));
@@ -81,7 +81,7 @@ function p1(t) {   // cover: "Ci sono sguardi che aspettiamo tutto l'anno."
   fade('fig. 1 — lo sguardo, prima', 90, 1640, 20, seg(t, 2.6, 3.1), { font: 'Jost', weight: 300, color: CREAM, track: 3, alpha: .8 });
 }
 function p2(t) {   // "Quello allo specchio, prima di uscire."
-  furn(t, 3.4, 'LO SGUARDO DELLE FESTE', 'N° 6 — DICEMBRE', 'I — LO SPECCHIO', 'p. 02');
+  furn(t, 3.4, 'TRATTO N°06', 'LO SGUARDO DELLE FESTE', 'I — LO SPECCHIO', '2/7');
   rise('Quello allo specchio,', 90, 360, 84, seg(t, 3.55, 4.1), { italic: true });
   rise('prima di uscire.', 90, 460, 84, seg(t, 4.75, 5.3), { color: GOLDL });
   const C = [540, 1060], m = eo(seg(t, 3.6, 4.6));
@@ -92,7 +92,7 @@ function p2(t) {   // "Quello allo specchio, prima di uscire."
     gr.addColorStop(0, 'rgba(255,245,220,0)'); gr.addColorStop(.5, 'rgba(255,245,220,.13)'); gr.addColorStop(1, 'rgba(255,245,220,0)'); g.fillStyle = gr; g.translate(x0, C[1]); g.rotate(.4); g.fillRect(-120, -900, 240, 1800); g.restore(); }
 }
 function p3(t) {   // "Quello nelle foto, tutti insieme." — a printed photograph
-  furn(t, 5.8, 'LO SGUARDO DELLE FESTE', 'N° 6 — DICEMBRE', 'II — LA FOTO', 'p. 03');
+  furn(t, 5.8, 'TRATTO N°06', 'LO SGUARDO DELLE FESTE', 'II — LA FOTO', '3/7');
   rise('Quello nelle foto,', 90, 360, 84, seg(t, 5.95, 6.5), { italic: true });
   rise('tutti insieme.', 90, 460, 84, seg(t, 6.9, 7.45), { color: GOLDL });
   const k = eo(seg(t, 5.9, 6.7)), rot = lerp(-.12, -.045, k), y = lerp(1180, 1080, k);
@@ -108,12 +108,12 @@ function p4(t) {   // "Quello di chi torna a casa." — into the pupil, the lit 
   eyeA(C[0], C[1], s, { open: 1, win: seg(t, 8.3, 9.3) }); g.restore();
   { const gr = g.createLinearGradient(0, 0, 0, 640); gr.addColorStop(0, 'rgba(24,18,14,.97)'); gr.addColorStop(.72, 'rgba(24,18,14,.93)'); gr.addColorStop(1, 'rgba(24,18,14,0)');
     g.save(); g.globalAlpha = seg(t, 8.35, 8.8); g.fillStyle = gr; g.fillRect(0, 0, W, 640); g.restore(); }
-  furn(t, 8.1, 'LO SGUARDO DELLE FESTE', 'N° 6 — DICEMBRE', 'III — CASA', 'p. 04');
+  furn(t, 8.1, 'TRATTO N°06', 'LO SGUARDO DELLE FESTE', 'III — CASA', '4/7');
   rise('Quello di chi', 90, 360, 84, seg(t, 8.2, 8.75), { italic: true });
   rise('torna a casa.', 90, 460, 84, seg(t, 8.75, 9.3), { color: GOLDL });
 }
 function p5(t) {   // services: brow, gaze, lips — "ogni tratto, su misura."
-  furn(t, 9.75, 'LO SGUARDO DELLE FESTE', 'N° 6 — DICEMBRE', '', 'p. 05');
+  furn(t, 9.75, 'TRATTO N°06', 'LO SGUARDO DELLE FESTE', '', '5/7');
   (() => { g.save(); g.font = '500 18px "Jost"'; g.letterSpacing = '5px'; let x = 90; const out = []; for (const [w, at] of [['SOPRACCIGLIA', 9.92], ['·  SGUARDO', 11.04], ['·  LABBRA', 12.0]]) { out.push([w, at, x]); x += g.measureText(w + '  ').width; } g.restore(); return out; })().forEach(([w, at, x]) => fade(w, x, H - 112, 18, seg(t, at, at + .3), { font: 'Jost', weight: 500, color: GOLD, track: 5 }));
   const tip = browA(560, 520, 1.0, eio(seg(t, 9.95, 11.0)));
   if (tip && t < 11.4) stylus(tip[0], tip[1], -.35, .9, 1 - seg(t, 11.0, 11.4));
@@ -128,7 +128,7 @@ function p5(t) {   // services: brow, gaze, lips — "ogni tratto, su misura."
   fade('lo sguardo definito, le labbra.', 90, 1606, 24, seg(t, 14.35, 14.85), { font: 'Jost', weight: 300, color: CREAM, alpha: .85 });
 }
 function p6(t) {   // "Perché in ognuno, queste feste, tu possa riconoscerti." — triptych
-  furn(t, 15.0, 'LO SGUARDO DELLE FESTE', 'N° 6 — DICEMBRE', 'LO SPECCHIO · LA FOTO · CASA', 'p. 06');
+  furn(t, 15.0, 'TRATTO N°06', 'LO SGUARDO DELLE FESTE', 'LO SPECCHIO · LA FOTO · CASA', '6/7');
   const cols = [205, 540, 875], Y = 820, gl = seg(t, 17.55, 18.4);
   cols.forEach((x, i) => { const k = eo(seg(t, 15.15 + i * .55, 15.85 + i * .55)); if (k <= 0) return;
     g.save(); g.globalAlpha = k; g.translate(0, (1 - k) * 40);
@@ -144,7 +144,7 @@ function p6(t) {   // "Perché in ognuno, queste feste, tu possa riconoscerti." 
   rise('tu possa riconoscerti.', 90, 1520, 84, seg(t, 17.0, 17.55), { color: GOLDL });
 }
 function p7(t) {   // finale: logo tied with a satin ribbon, greeting, CTA
-  furn(t, 18.85, 'ANJANA', 'N° 6 — DICEMBRE', 'ROMA · CENTRI PARTNER · SU APPUNTAMENTO', 'p. 07');
+  furn(t, 18.85, 'TRATTO N°06', 'LO SGUARDO DELLE FESTE', 'ROMA · CENTRI PARTNER · SU APPUNTAMENTO', '7/7');
   const LS = .62, LX = 540 - 767 * LS, LY = 520 - 305 * LS, px = 540, py = 520;
   const rb = eio(seg(t, 20.0, 20.9)), L = cub([-40, 980], [200, 900], [420, 1010], [540, 990], 80), Rr = cub([1120, 900], [880, 1060], [660, 1000], [540, 990], 80);
   if (rb > 0) { band(L.slice(0, Math.max(2, Math.round(L.length * rb))), 20, .9); band(Rr.slice(0, Math.max(2, Math.round(Rr.length * rb))), 20, .9); }
