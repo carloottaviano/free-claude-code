@@ -1,0 +1,176 @@
+<!doctype html><html><head><meta charset="utf-8"><title>ANJANA · Lo sguardo delle feste (rivista)</title>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400;1,6..96,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>let FR = 0;</script>
+<script src="helpers.js"></script>
+<script>
+// ANJANA — "Lo sguardo delle feste", magazine edition. Voice B starts at VO. Deterministic in t.
+const VO = .4, DUR = 27.2;
+const R = s => { let k = s; return () => (k = (k * 16807) % 2147483647) / 2147483647; };   // local deterministic rng
+const bellW = (w0, wm, w1, u) => u < .5 ? lerp(w0, wm, Math.sin(u * Math.PI)) : lerp(w1, wm, Math.sin(u * Math.PI));
+function taperP(pts, k, w0, wm, w1, color, alpha = 1) { const n = Math.max(2, Math.round(pts.length * clamp(k))); if (k <= 0) return; taper(pts.slice(0, n), w0, wm, w1, color, alpha); return pts[n - 1]; }
+// ---------- eye, animated ----------
+function eyeA(ox, oy, s, o) {
+  const { open = 1, lid = 1, lash = 1, kohl = 1, glint = -1, win = 0, seedv = 3 } = o, rr = R(seedv * 97 + 11);
+  const P = ([x, y]) => [ox + x * s, oy + y * s], cb = (a, b, c, d, n) => cub(P(a), P(b), P(c), P(d), n), e = eio(open);
+  const upper = cb([-320, 30], [lerp(-200, -180, e), lerp(110, -150, e)], [lerp(160, 140, e), lerp(120, -170, e)], [330, -10], 80);
+  const lower = cb([-300, 42], [-150, 140], [160, 130], [318, 2], 80);
+  if (open > .02) {
+    g.save(); g.beginPath(); [...upper, ...lower.slice().reverse()].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.clip();
+    const C = P([10, 20]), r = 122 * s;
+    g.strokeStyle = CREAM; g.globalAlpha = .9; g.lineWidth = 2.2 * s; g.beginPath(); g.arc(C[0], C[1], r, 0, 7); g.stroke();
+    for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2 + rr() * .05, r0 = r * (.42 + rr() * .08), r1 = r * (.86 + rr() * .12); g.globalAlpha = .22 + rr() * .25; g.strokeStyle = i % 5 ? CREAM : GOLD; g.lineWidth = .9 * s;
+      g.beginPath(); g.moveTo(C[0] + Math.cos(a) * r0, C[1] + Math.sin(a) * r0); g.lineTo(C[0] + Math.cos(a) * r1, C[1] + Math.sin(a) * r1); g.stroke(); }
+    g.globalAlpha = 1; g.fillStyle = INK; g.beginPath(); g.arc(C[0], C[1], r * .38, 0, 7); g.fill();
+    windowPane(C[0] + r * .28, C[1] - r * .42, 16 * s, win);
+    g.restore();
+    taper(lower, .5 * s, 2.4 * s, .5 * s, CREAM, .75 * clamp(open * 3));
+    taper(cb([-250, -150], [-120, -290], [170, -290], [310, -120], 60), .5 * s, 2 * s, .3 * s, CREAM, .45 * e);
+  }
+  taperP(upper, lid, 1.2 * s, 7 * s, 3 * s, CREAM);
+  const k0 = Math.floor(upper.length * .25), kp = [...upper.slice(k0), P([400, -75])]; let tip = taperP(kp, kohl, .4 * s, 4 * s, .3 * s, GOLD, .95);
+  const dir = lerp(1, -1, e);
+  for (let i = 0; i < 26; i++) { const u = .1 + i / 26 * .86; if (u > lash) { rr(); rr(); continue; } const b = upper[Math.round(u * (upper.length - 1))], len = lerp(55, 70 + 40 * Math.sin(u * Math.PI), e) * s * (.85 + rr() * .3), out = (u - .35) * 1.2;
+    const en = [b[0] + out * len * .9, b[1] + dir * len], m = [b[0] + out * len * .2 + 6 * s, b[1] + dir * len * .7]; taper(cub(b, m, m, en, 14), 2.4 * s, 1.6 * s, .2 * s, CREAM, .9); }
+  if (glint >= 0 && glint <= 1) { const q = kp[Math.round(eio(glint) * (kp.length - 1))], a = Math.sin(Math.PI * glint); const gl = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], 40 * s); gl.addColorStop(0, `rgba(255,240,205,${.9 * a})`); gl.addColorStop(1, 'rgba(255,240,205,0)'); g.fillStyle = gl; g.beginPath(); g.arc(q[0], q[1], 40 * s, 0, 7); g.fill(); }
+  return { tip: lid < 1 ? upper[Math.max(0, Math.round(lid * (upper.length - 1)))] : tip, upper, C: P([10, 20]), r: 122 * s };
+}
+function windowPane(x, y, w, glow) {   // tiny lit window reflected in the pupil (four panes, arched top)
+  const h = w * 1.35; if (glow > 0) { const gl = g.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, w * (1.5 + 2 * glow)); gl.addColorStop(0, `rgba(255,214,140,${.35 * glow})`); gl.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = gl; g.fillRect(x - w * 4, y - w * 4, w * 9, w * 9); }
+  g.save(); g.globalAlpha = .85 + .15 * glow; g.fillStyle = glow > .3 ? '#ffd98a' : GOLDL; const gap = Math.max(1, w * .08);
+  g.fillRect(x, y, w / 2 - gap, h / 2 - gap); g.fillRect(x + w / 2 + gap, y, w / 2 - gap, h / 2 - gap); g.fillRect(x, y + h / 2 + gap, w / 2 - gap, h / 2 - gap); g.fillRect(x + w / 2 + gap, y + h / 2 + gap, w / 2 - gap, h / 2 - gap); g.restore();
+}
+function browA(ox, oy, s, part) {
+  const P = ([x, y]) => [ox + x * s, oy + y * s], rr = R(41), base = cub(P([-330, 40]), P([-120, -40]), P([150, -70]), P([360, 10]), 100), N = 78; let last = null;
+  for (let i = 0; i < N; i++) { const u = i / (N - 1), b = base[Math.round(u * 100)], ang = lerp(-1.45, -.25, Math.pow(u, .8)) + (rr() - .5) * .18, len = lerp(62, 34, u) * s * (.8 + rr() * .4);
+    const lift = u < .5 ? lerp(0, -28, u * 2) : lerp(-28, -4, (u - .5) * 2), b2 = [b[0] + (rr() - .5) * 8 * s, b[1] + lift * s + (rr() - .5) * 10 * s], en = [b2[0] + Math.cos(ang) * len, b2[1] + Math.sin(ang) * len];
+    const m = [(b2[0] + en[0]) / 2 + Math.sin(ang) * 6 * s, (b2[1] + en[1]) / 2 - Math.cos(ang) * 6 * s], k = clamp(part * N - i); if (k <= 0) continue;
+    const h = cub(b2, m, m, en, 10); last = taperP(h, k, 1.8 * s, 1.4 * s, .2 * s, i % 4 ? GOLDL : CREAM, .92); }
+  return last;
+}
+function lipsA(ox, oy, s, k) {
+  const P = ([x, y]) => [ox + x * s, oy + y * s];
+  const up = [...cub(P([-120, 10]), P([-70, -30]), P([-30, -44]), P([0, -22]), 30), ...cub(P([0, -22]), P([30, -44]), P([70, -30]), P([120, 10]), 30)];
+  const lo = cub(P([-120, 10]), P([-60, 70]), P([60, 70]), P([120, 10]), 40), mid = cub(P([-112, 10]), P([-40, 22]), P([40, 22]), P([112, 10]), 40), f = seg(k, .6, 1);
+  if (f > 0) { g.save(); g.globalAlpha = .5 * f; g.fillStyle = '#b8786e'; g.beginPath(); [...up, ...lo.slice().reverse()].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
+    g.globalAlpha = .35 * f; g.fillStyle = '#f3d2c0'; g.beginPath(); g.ellipse(ox + 20 * s, oy + 38 * s, 34 * s, 7 * s, -.1, 0, 7); g.fill(); g.restore(); }
+  taperP(up, seg(k, 0, .5), .5, 3, .5, CREAM); taperP(lo, seg(k, .2, .7), .5, 2.4, .5, CREAM, .85); return taperP(mid, seg(k, .35, .8), .5, 2.8, .5, CREAM);
+}
+// ---------- editorial type: lines rise out of a mask ----------
+function rise(s, x, y, size, k, opt = {}) { if (k <= 0) return; const e = eo(k); g.save(); g.beginPath(); g.rect(0, y - size * 1.05, W, size * 1.4); g.clip(); txt(s, x, y + (1 - e) * size * .9, size, { ...opt, alpha: (opt.alpha ?? 1) * Math.min(1, k * 2) }); g.restore(); }
+function fade(s, x, y, size, k, opt = {}) { if (k <= 0) return; txt(s, x, y, size, { ...opt, alpha: (opt.alpha ?? 1) * eo(k) }); }
+function furn(t, t0, left, right, foot, page) { const a = eo(seg(t, t0, t0 + .5));
+  fade(left, 90, 132, 20, a, { font: 'Jost', weight: 500, color: GOLD, track: 6 }); fade(right, W - 90, 132, 20, a, { font: 'Jost', weight: 400, color: GOLD, align: 'right', track: 6 }); rule(90, 156, lerp(90, W - 90, eio(a)), GOLD, .55);
+  rule(90, H - 150, lerp(90, W - 90, eio(a)), GOLD, .55); fade(foot, 90, H - 112, 18, a, { font: 'Jost', weight: 500, color: GOLD, track: 5 }); fade(page, W - 90, H - 112, 18, a, { font: 'Jost', weight: 400, color: GOLD, align: 'right', track: 3 }); }
+function dust(t, a = 1) { const rr = R(5); for (let i = 0; i < 150; i++) { const sp = 18 + rr() * 40, x0 = rr() * W, y = ((rr() * 2100 + t * sp) % 2100) - 90, x = x0 + Math.sin(t * .5 + i) * 14, r = .6 + rr() * 1.8, al = (.25 + rr() * .7) * a, hl = rr() < .3, st = rr() < .25;
+  g.save(); g.globalAlpha = al * (.6 + .4 * Math.sin(t * 2 + i)); g.fillStyle = hl ? '#fff3d6' : GOLDL; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); if (st) { g.globalAlpha *= .35; g.fillRect(x - .5, y - 14 * r, 1, 14 * r); } g.restore(); } }
+
+// ---------- pages ----------
+function p1(t) {   // cover: "Ci sono sguardi che aspettiamo tutto l'anno."
+  furn(t, 0, 'ANJANA', 'N° 12 — DICEMBRE', 'EDIZIONE DELLE FESTE', 'p. 01');
+  rise('Ci sono sguardi', 90, 470, 104, seg(t, .45, 1.05));
+  rise('che aspettiamo', 90, 590, 104, seg(t, 1.1, 1.7), { italic: true, color: GOLDL });
+  rise('tutto l’anno.', 90, 710, 104, seg(t, 1.9, 2.5));
+  rule(90, 780, lerp(90, 300, eio(seg(t, 2.3, 2.9))), GOLD, .8);
+  fade('Un racconto in tre sguardi', 90, 830, 22, seg(t, 2.5, 3.0), { font: 'Jost', weight: 400, color: GOLD, track: 5 });
+  const lid = eio(seg(t, .3, 2.3)), e = eyeA(560, 1260, 1.05, { open: 0, lid, lash: seg(t, .6, 2.6), kohl: seg(t, 1.2, 2.8) });
+  if (t < 3.3) { const tp = e.tip; stylus(tp[0], tp[1], -.5, .8, 1 - seg(t, 2.9, 3.3)); }
+  fade('fig. 1 — lo sguardo, prima', 90, 1640, 20, seg(t, 2.6, 3.1), { font: 'Jost', weight: 300, color: CREAM, track: 3, alpha: .8 });
+}
+function p2(t) {   // "Quello allo specchio, prima di uscire."
+  furn(t, 3.4, 'LO SGUARDO DELLE FESTE', 'N° 12', 'I — LO SPECCHIO', 'p. 02');
+  rise('Quello allo specchio,', 90, 360, 84, seg(t, 3.55, 4.1), { italic: true });
+  rise('prima di uscire.', 90, 460, 84, seg(t, 4.75, 5.3), { color: GOLDL });
+  const C = [540, 1060], m = eo(seg(t, 3.6, 4.6));
+  g.save(); g.strokeStyle = GOLD; g.lineWidth = 1.6; g.globalAlpha = .9; g.beginPath(); g.ellipse(C[0], C[1], 400, 520, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * m); g.stroke();
+  g.lineWidth = .8; g.globalAlpha = .6; g.beginPath(); g.ellipse(C[0], C[1], 418, 538, 0, Math.PI / 2, Math.PI / 2 + Math.PI * 2 * m); g.stroke(); g.restore();
+  eyeA(540, 1060, .95, { open: seg(t, 3.7, 4.5) });
+  const sw = seg(t, 4.7, 5.7); if (sw > 0 && sw < 1) { g.save(); g.beginPath(); g.ellipse(C[0], C[1], 398, 518, 0, 0, 7); g.clip(); const x0 = lerp(C[0] - 700, C[0] + 700, eio(sw)), gr = g.createLinearGradient(x0 - 120, 0, x0 + 120, 0);
+    gr.addColorStop(0, 'rgba(255,245,220,0)'); gr.addColorStop(.5, 'rgba(255,245,220,.13)'); gr.addColorStop(1, 'rgba(255,245,220,0)'); g.fillStyle = gr; g.translate(x0, C[1]); g.rotate(.4); g.fillRect(-120, -900, 240, 1800); g.restore(); }
+}
+function p3(t) {   // "Quello nelle foto, tutti insieme." — a printed photograph
+  furn(t, 5.8, 'LO SGUARDO DELLE FESTE', 'N° 12', 'II — LA FOTO', 'p. 03');
+  rise('Quello nelle foto,', 90, 360, 84, seg(t, 5.95, 6.5), { italic: true });
+  rise('tutti insieme.', 90, 460, 84, seg(t, 6.9, 7.45), { color: GOLDL });
+  const k = eo(seg(t, 5.9, 6.7)), rot = lerp(-.12, -.045, k), y = lerp(1180, 1080, k);
+  g.save(); g.globalAlpha = k; g.translate(540, y); g.rotate(rot);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-360 + 14, -330 + 18, 720, 760);   // soft shadow
+  g.fillStyle = '#efe6d6'; g.fillRect(-360, -330, 720, 760); g.fillStyle = '#221a16'; g.fillRect(-330, -300, 660, 600);
+  g.save(); g.beginPath(); g.rect(-330, -300, 660, 600); g.clip(); eyeA(0, 10, .85, { open: 1 }); g.restore();
+  txt('tutti insieme — 24.12', -330, 380, 34, { italic: true, color: '#3a2a20' }); g.restore();
+}
+function p4(t) {   // "Quello di chi torna a casa." — into the pupil, the lit window grows
+  const z = 1 + 5.5 * eio(seg(t, 8.4, 9.75)), C = [540, 1080], s = .95, r = 122 * s, wc = [C[0] + 10 * s + r * .28 + 8 * s, C[1] + 20 * s - r * .42 + 11 * s];
+  g.save(); g.translate(540 + (wc[0] - 540) * 0, 1080); g.scale(z, z); g.translate(-lerp(C[0], wc[0], seg(z, 1, 3)), -lerp(1080, wc[1], seg(z, 1, 3)));
+  eyeA(C[0], C[1], s, { open: 1, win: seg(t, 8.3, 9.3) }); g.restore();
+  { const gr = g.createLinearGradient(0, 0, 0, 640); gr.addColorStop(0, 'rgba(24,18,14,.97)'); gr.addColorStop(.72, 'rgba(24,18,14,.93)'); gr.addColorStop(1, 'rgba(24,18,14,0)');
+    g.save(); g.globalAlpha = seg(t, 8.35, 8.8); g.fillStyle = gr; g.fillRect(0, 0, W, 640); g.restore(); }
+  furn(t, 8.1, 'LO SGUARDO DELLE FESTE', 'N° 12', 'III — CASA', 'p. 04');
+  rise('Quello di chi', 90, 360, 84, seg(t, 8.2, 8.75), { italic: true });
+  rise('torna a casa.', 90, 460, 84, seg(t, 8.75, 9.3), { color: GOLDL });
+}
+function p5(t) {   // services: brow, gaze, lips — "ogni tratto, su misura."
+  furn(t, 9.75, 'LO SGUARDO DELLE FESTE', 'N° 12', '', 'p. 05');
+  [['SOPRACCIGLIA', 9.92, 90], ['·  SGUARDO', 11.04, 300], ['·  LABBRA', 12.0, 470]].forEach(([w, at, x]) => fade(w, x, H - 112, 18, seg(t, at, at + .3), { font: 'Jost', weight: 500, color: GOLD, track: 5 }));
+  const tip = browA(560, 520, 1.0, eio(seg(t, 9.95, 11.0)));
+  if (tip && t < 11.4) stylus(tip[0], tip[1], -.35, .9, 1 - seg(t, 11.0, 11.4));
+  eyeA(560, 860, 1.0, { open: 1, glint: seg(t, 11.04, 11.9) });
+  const lt = lipsA(850, 1450, .95, seg(t, 12.0, 12.9));
+  if (t > 11.9 && t < 13.2 && lt) stylus(lt[0], lt[1], -.45, .7, seg(t, 11.9, 12.05) * (1 - seg(t, 12.9, 13.2)));
+  fade('fig. 3', 850, 1560, 18, seg(t, 12.6, 13.0), { font: 'Jost', weight: 300, color: GOLD, align: 'center', track: 3 });
+  rule(90, 1263, lerp(90, 200, eio(seg(t, 12.9, 13.3))), GOLD, .7);
+  rise('Ogni tratto,', 90, 1380, 96, seg(t, 13.0, 13.55), { italic: true });
+  rise('su misura.', 90, 1490, 96, seg(t, 13.85, 14.4), { color: GOLDL });
+  fade('Sopracciglia disegnate pelo per pelo,', 90, 1570, 24, seg(t, 14.2, 14.7), { font: 'Jost', weight: 300, color: CREAM, alpha: .85 });
+  fade('lo sguardo definito, le labbra.', 90, 1606, 24, seg(t, 14.35, 14.85), { font: 'Jost', weight: 300, color: CREAM, alpha: .85 });
+}
+function p6(t) {   // "Perché in ognuno, queste feste, tu possa riconoscerti." — triptych
+  furn(t, 15.0, 'LO SGUARDO DELLE FESTE', 'N° 12', 'LO SPECCHIO · LA FOTO · CASA', 'p. 06');
+  const cols = [205, 540, 875], Y = 820, gl = seg(t, 17.55, 18.4);
+  cols.forEach((x, i) => { const k = eo(seg(t, 15.15 + i * .55, 15.85 + i * .55)); if (k <= 0) return;
+    g.save(); g.globalAlpha = k; g.translate(0, (1 - k) * 40);
+    g.strokeStyle = GOLD; g.lineWidth = 1.4;
+    if (i === 0) { g.beginPath(); g.ellipse(x, Y, 140, 190, 0, 0, 7); g.stroke(); }
+    if (i === 1) { g.fillStyle = '#efe6d6'; g.fillRect(x - 140, Y - 175, 280, 340); g.fillStyle = '#221a16'; g.fillRect(x - 126, Y - 161, 252, 260); }
+    if (i === 2) { g.beginPath(); g.moveTo(x - 135, Y + 190); g.lineTo(x - 135, Y - 60); g.arc(x, Y - 60, 135, Math.PI, 0); g.lineTo(x + 135, Y + 190); g.closePath(); g.stroke(); g.globalAlpha = k * .12; g.fillStyle = '#ffd98a'; g.fill(); g.globalAlpha = k; }
+    g.save(); if (i === 1) { g.beginPath(); g.rect(x - 126, Y - 161, 252, 260); g.clip(); } eyeA(x, i === 1 ? Y - 40 : Y, .34, { open: 1, glint: gl > 0 && gl < 1 ? gl : -1, win: i === 2 ? .8 : 0 }); g.restore();
+    txt(['LO SPECCHIO', 'LA FOTO', 'CASA'][i], x, Y + 250, 18, { font: 'Jost', weight: 500, color: GOLD, align: 'center', track: 5 });
+    g.restore(); });
+  rise('Perché in ognuno,', 90, 1320, 84, seg(t, 15.1, 15.65), { italic: true });
+  rise('queste feste,', 90, 1420, 84, seg(t, 16.1, 16.65), { italic: true });
+  rise('tu possa riconoscerti.', 90, 1520, 84, seg(t, 17.0, 17.55), { color: GOLDL });
+}
+function p7(t) {   // finale: logo tied with a satin ribbon, greeting, CTA
+  furn(t, 18.85, 'ANJANA NDREU', 'N° 12 — DICEMBRE', 'ROMA · CENTRI PARTNER · SU APPUNTAMENTO', 'p. 12');
+  const LS = .62, LX = 540 - 767 * LS, LY = 520 - 305 * LS, px = 540, py = 520;
+  const rb = eio(seg(t, 20.0, 20.9)), L = cub([-40, 980], [200, 900], [420, 1010], [540, 990], 80), Rr = cub([1120, 900], [880, 1060], [660, 1000], [540, 990], 80);
+  if (rb > 0) { band(L.slice(0, Math.max(2, Math.round(L.length * rb))), 20, .9); band(Rr.slice(0, Math.max(2, Math.round(Rr.length * rb))), 20, .9); }
+  const r = eio(seg(t, 19.0, 20.0)), wm = eio(seg(t, 19.6, 20.5));
+  if (r > 0) { g.save(); g.beginPath(); g.arc(px, py, r * 460, 0, 7); g.clip(); g.drawImage(LOGO, 0, 0, 1536, 640, LX, LY, 1536 * LS, 640 * LS); g.restore();
+    if (r < 1) { g.save(); g.globalAlpha = .6 * (1 - r); g.strokeStyle = GOLDL; g.lineWidth = 1.2; g.beginPath(); g.arc(px, py, r * 460, 0, 7); g.stroke(); g.restore(); } }
+  if (wm > 0) { g.save(); g.beginPath(); g.rect(LX, 0, 1536 * LS * wm, H); g.clip(); g.drawImage(LOGO, 0, 640, 1536, 384, LX, LY + 640 * LS, 1536 * LS, 384 * LS); g.restore(); }
+  const bk = seg(t, 20.75, 21.5); if (bk > 0) { g.save(); g.globalAlpha = eo(bk); g.translate(540, 990); g.scale(lerp(.4, 1, eo(bk)), lerp(.4, 1, eo(bk))); bow(0, 0, .8); g.restore(); }
+  const tw = seg(t, 19.0, 26); { const a = Math.sin(t * 3) * .5 + .5; g.save(); g.globalAlpha = .5 * r * a; const gr = g.createRadialGradient(px, py, 0, px, py, 50); gr.addColorStop(0, 'rgba(255,240,205,.9)'); gr.addColorStop(1, 'rgba(255,240,205,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px, py, 50, 0, 7); g.fill(); g.restore(); }
+  rise('Buone Feste', CX, 1330, 150, seg(t, 19.0, 19.75), { italic: true, align: 'center' });
+  rule(CX - 120 * eio(seg(t, 21.2, 21.7)), 1385, CX + 120 * eio(seg(t, 21.2, 21.7)), GOLD, .8);
+  fade('La tua misura. Il mio tratto.', CX, 1450, 40, seg(t, 21.4, 22.0), { italic: true, color: GOLDL, align: 'center' });
+  rise('PER IL NUOVO ANNO, PRENOTA LA TUA CONSULENZA', CX, 1560, 22, seg(t, 22.5, 23.0), { font: 'Jost', weight: 500, color: GOLD, align: 'center', track: 4 });
+  rise('Scrivimi in DM  ·  @anjana.pmu', CX, 1612, 28, seg(t, 22.8, 23.3), { font: 'Jost', weight: 400, color: CREAM, align: 'center', track: 2 });
+  [['dm', 470], ['wa', 540], ['tel', 610]].forEach(([k, x], i) => { const a = eo(seg(t, 23.2 + i * .12, 23.7 + i * .12)); if (a > 0) { g.save(); g.globalAlpha = a; icon(k, x, 1690); g.restore(); } });
+}
+const PAGES = [[0, p1], [3.4, p2], [5.8, p3], [8.1, p4], [9.75, p5], [15.0, p6], [18.85, p7]], TR = .45;
+function render(t) {
+  FR = Math.round(t * 30); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  let i = 0; while (i + 1 < PAGES.length && t >= PAGES[i + 1][0]) i++;
+  paper(); dust(t, t > 18.85 ? 1.2 : .8);
+  const [t0, cur] = PAGES[i], k = i > 0 ? seg(t, t0, t0 + TR) : 1;
+  if (k < 1) {   // page turn: the new page slides in behind a fine gold rule
+    const xw = lerp(W, 0, eio(k)); PAGES[i - 1][1](t);
+    g.save(); g.beginPath(); g.rect(xw, 0, W - xw, H); g.clip(); paper(); dust(t, .8); g.translate((xw) * .15, 0); cur(t); g.restore();
+    rule(xw, 0, xw, GOLDL, 0); g.save(); g.strokeStyle = GOLDL; g.globalAlpha = .9; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xw, 0); g.lineTo(xw, H); g.stroke(); g.restore();
+  } else cur(t);
+  finish();
+}
+window.DUR = DUR; window.render = render;
+window.READY = (async () => { for (const f of ['400 80px "Bodoni Moda"', 'italic 400 80px "Bodoni Moda"', '300 30px "Jost"', '400 30px "Jost"', '500 30px "Jost"']) await document.fonts.load(f); await document.fonts.ready; await LOGO.decode(); render(0); return true; })();
+</script></body></html>
