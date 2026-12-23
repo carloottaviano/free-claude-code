@@ -1,0 +1,14 @@
+{
+  "name": "free-claude-code",
+  "owner": {
+    "name": "carloottaviano"
+  },
+  "description": "Mod per Claude Code di carloottaviano.",
+  "plugins": [
+    {
+      "name": "tool-search-sempre",
+      "source": "./plugins/tool-search-sempre",
+      "description": "Mette sempre gli strumenti MCP dietro il tool search: carica solo quelli che servono."
+    }
+  ]
+}
