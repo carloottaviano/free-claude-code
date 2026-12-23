@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "free-claude-code": {
+      "source": { "source": "github", "repo": "carloottaviano/free-claude-code" }
+    }
+  },
+  "enabledPlugins": {
+    "tool-search-sempre@free-claude-code": true
+  }
+}
